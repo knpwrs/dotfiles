@@ -1,0 +1,27 @@
+@import 'tailwindcss';
+
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+
+  body {
+    @apply min-h-dvh bg-stone-100 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+}
+
+/* Printouts are black on white, even when the screen is in dark mode. */
+@media print {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-white text-black;
+  }
+}
+
+@page {
+  margin: 0.6in;
+}

@@ -1,0 +1,69 @@
+# Local development (everything, with hot reload):
+#   docker compose up              # app http://localhost:3000, Mailpit UI http://localhost:8025.
+#                                  # Migrations apply on start.
+#   docker compose exec sqlite sqlite3 database.sqlite   # SQL shell on the app's database
+#
+# Optional: run the production image (the one Coolify builds) on http://localhost:3001:
+#   docker compose --profile prod up --build prod
+#
+# SQLite is set up the way Coolify runs it (https://coolify.io/docs/databases/sqlite): a
+# peakimages/sqlite container owns a volume and creates the database file in it (WAL mode),
+# health checks it and provides the sqlite3 shell for backups. The app mounts the same volume
+# and opens the file at DATABASE_PATH.
+services:
+  sqlite:
+    image: peakimages/sqlite:3.54.1-v0.2.0 # the tag Coolify uses for new SQLite resources
+    volumes:
+      - sqlite:/var/lib/sqlite
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - '${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '${MAILPIT_UI_PORT:-8025}:8025'
+
+  app:
+    image: node:24-alpine
+    working_dir: /app
+    command: sh scripts/dev-container.sh
+    # .env is read by vite.config.ts; these override the host-oriented values in it.
+    environment:
+      DATABASE_PATH: /var/lib/sqlite/database.sqlite
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - sqlite:/var/lib/sqlite
+    ports:
+      - '${APP_PORT:-3000}:3000'
+      - '${STORYBOOK_PORT:-6006}:6006' # docker compose exec app npm run storybook
+    depends_on:
+      sqlite:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  prod:
+    profiles: [prod]
+    build: .
+    environment:
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      BETTER_AUTH_URL: ${PROD_APP_URL:-http://localhost:3001}
+      ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      MAIL_FROM: ${MAIL_FROM:-__APP_NAME__ <__APP_SLUG__@localhost>}
+    volumes:
+      - sqlite:/var/lib/sqlite
+    ports:
+      - '${PROD_APP_PORT:-3001}:3000'
+    depends_on:
+      sqlite:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+volumes:
+  sqlite:
+  node_modules:

@@ -1,0 +1,152 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+
+import * as Components from '../components/ui.stories';
+
+<Meta title="Design language/Guide" />
+
+# __APP_NAME__ design language
+
+{/* TODO(quick-web-app): adapt this page to the app before building screens: the palette roles
+(pick a primary hue that suits the app; keep stone neutrals unless asked), type, shape, and
+voice. Keep ui.tsx and these notes in sync. */}
+
+Every screen is built from this design language: the foundations below (color, type, shape,
+voice) and the components after them, which are the Base UI wrappers in
+`src/components/ui.tsx` plus a few shared patterns. Use a component the way its section says.
+If a screen needs something that isn't here, add it here first (wrapper in `ui.tsx`, story in
+`ui.stories.tsx`, a section on this page), then use it. Storybook follows the operating system's light or dark setting, like the app.
+
+## Color
+
+Tailwind's palette, used by role. Don't introduce other hues without adding them here.
+
+- **Page background**: `stone-100`; dark `stone-950`.
+- **Surface** (cards, dialogs): `white` with a `stone-200` border; dark `stone-900`, `stone-800` border.
+- **Text / muted text**: `stone-900` / `stone-600`; dark `stone-100` / `stone-400`.
+- **Primary** (actions, links, focus): `sky-700`; dark `sky-500` / `sky-400`.
+- **Danger**: `red-700`; dark `red-400`.
+- **Success**: `emerald-700`; dark `emerald-400`.
+- **Warning**: `amber-800`; dark `amber-300`.
+
+{/* Docs pages stay light in dark mode, so the swatches sit on the app's own page background. */}
+
+<div className="grid grid-cols-2 gap-3 rounded-2xl bg-stone-100 p-4 text-stone-900 sm:grid-cols-4 dark:bg-stone-950 dark:text-stone-100">
+  {[
+    ['Page', 'bg-stone-100 dark:bg-stone-950'],
+    ['Surface', 'bg-white dark:bg-stone-900'],
+    ['Primary', 'bg-sky-700 dark:bg-sky-500'],
+    ['Danger', 'bg-red-700 dark:bg-red-400'],
+    ['Success', 'bg-emerald-700 dark:bg-emerald-400'],
+    ['Warning', 'bg-amber-800 dark:bg-amber-300'],
+    ['Text', 'bg-stone-900 dark:bg-stone-100'],
+    ['Muted', 'bg-stone-600 dark:bg-stone-400'],
+  ].map(([name, swatch]) => (
+    <div
+      key={name}
+      className="overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
+    >
+      <div className={`h-12 ${swatch}`} />
+      <div className="px-2 py-1 text-sm">{name}</div>
+    </div>
+  ))}
+</div>
+
+## Type
+
+System UI font. Body text is `text-base` (16px, so iOS doesn't zoom inputs); secondary text is
+`text-sm`. Headings: page `text-2xl font-bold`, section `text-lg font-semibold`. Numbers in
+tables and totals use `tabular-nums`.
+
+## Shape and spacing
+
+- Cards and dialogs: `rounded-2xl`, `p-5` to `p-6`, a 1px border, no shadow (dialogs: `shadow-xl`).
+- Controls: `rounded-lg`, 44px tall (`h-11`) so they're easy to tap; small buttons `h-8`.
+- Stack sections with `gap-8`, fields with `gap-4`, label to control `gap-1.5`.
+- Focus: a 2px `sky` outline with offset on every interactive element (`focusRing`).
+
+## Voice
+
+Plain, short labels in sentence case ("Save changes", "Download CSV"). Errors say what happened
+and what to do, in the user's words, and appear next to the thing that failed.
+
+# Components
+
+Each example is live; open it under **Components** in the sidebar to try its states.
+
+## Button
+
+<Canvas of={Components.Buttons} />
+
+- **Primary**: the one main action of a view or dialog ("Save changes", "Create"). At most one
+  per view.
+- **Secondary**: other actions next to it ("Download CSV", "Print").
+- **Danger**: destructive actions. Confirm first unless it's undoable.
+- **Ghost**: low-emphasis actions such as Cancel and toolbar or row actions.
+- `size="sm"` inside table rows and toolbars. Icon-only buttons need an `aria-label` that names
+  the thing they act on ("Edit Jane Smith's entry"). Links that look like buttons use
+  `render={<a … />}` with `nativeButton={false}`.
+
+## Text fields
+
+<Canvas of={Components.TextFields} />
+
+Every control sits in a `FormField`, which gives it a visible label, an optional description and
+its error message (from the `Form`'s `errors` map). No placeholder-only labels.
+
+## Quantity
+
+<Canvas of={Components.Quantity} />
+
+Whole-number counts with steppers. Give it an `aria-label` so the steppers are named ("More
+quantity").
+
+## Choices
+
+<Canvas of={Components.Choices} />
+
+Two to four options that should all be visible at once, with an optional hint each. Use a select
+for longer or changing lists.
+
+## Checkbox
+
+<Canvas of={Components.Checkboxes} />
+
+Independent on/off settings. Wrap it in a `<label>` with its text; in a table, give it an
+`aria-label` that names the row ("Jane Smith done"). Changes save immediately (optimistic).
+
+## Select
+
+<Canvas of={Components.Select} />
+
+One choice from many, or from a list that changes. Its `FormField` label names it. Long labels are
+cut short in the trigger.
+
+## Dialog
+
+<Canvas of={Components.Dialog} />
+
+Focused tasks that shouldn't leave the page: editing one record, confirming. Controlled (`open`
+lives in the page), one per page, primary action last. Pause polling while it's open.
+
+## Surfaces
+
+<Canvas of={Components.Surfaces} />
+
+A page is a stack of section cards (`gap-8`). Lists are a card with divided rows. Use these exact
+classes; don't invent other card styles.
+
+## Notice
+
+<Canvas of={Components.Notices} />
+
+A tinted banner for something about the whole page or form: info (a change that just happened,
+which record you're working on) or an error that isn't about one field (a failed save, a
+form-level error).
+
+## Message
+
+<Canvas of={Components.Messages} />
+
+One line next to the control or section it's about: **error** (red, announced), **success**
+(green, after an action the person just took), **guidance** (amber, what's still needed before
+they can continue).
