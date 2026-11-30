@@ -37,7 +37,7 @@ and `__APP_SLUG__` (lowercase, used for the DB name and user) everywhere.
 | Live updates | Poll with `router.invalidate()` every few seconds, plus pending changes laid over the loaded rows for instant feedback ([references/pending-changes.md](references/pending-changes.md); not `useOptimistic`, which flickers). Don't add a realtime service for small apps |
 | Local dev | Everything in Docker: `docker compose up` runs SQLite, Mailpit, and the app (`vite dev` with hot reload, source bind-mounted) on :3000. Ken develops in Docker, so don't make him run Node on the host |
 | Deploy | Coolify: Dockerfile build pack, plus a Coolify SQLite database resource whose volume is mounted into the app. Single instance |
-| Lint and format | oxlint (recommended `correctness` rules; `typescript`, `unicorn`, `oxc`, `react` plugins) and oxfmt (2 spaces, single quotes, Tailwind class sorting, otherwise defaults). Configs in `templates/` |
+| Lint and format | oxlint (recommended `correctness` rules; `typescript`, `unicorn`, `oxc`, `react` plugins) and oxfmt (2 spaces, single quotes, Tailwind class sorting, otherwise defaults), plus React Doctor (`npm run doctor`: React, TanStack route, accessibility and security rules; `--no-score`, so nothing is uploaded but the dependency list for Socket.dev's check). Configs in `templates/` |
 
 Ask only about decisions the request leaves open that change the build: who signs in (nobody,
 anyone, or an allowlist), what is public versus signed-in, and the data model. Don't ask about the
@@ -64,13 +64,14 @@ Drop the devtools packages and plugin. Then set the scripts:
 "dev": "vite dev --port 3000", "build": "vite build", "start": "node .output/server/index.mjs",
 "typecheck": "tsc --noEmit", "db:generate": "drizzle-kit generate", "db:migrate": "drizzle-kit migrate",
 "lint": "oxlint --deny-warnings", "lint:fix": "oxlint --fix", "fmt": "oxfmt", "fmt:check": "oxfmt --check",
+"doctor": "react-doctor . --no-score --verbose",
 "storybook": "storybook dev -p 6006 --host 0.0.0.0 --no-open --ci",
 "build-storybook": "storybook build -o storybook-static"
 ```
 
 ```bash
 npm i @base-ui/react better-auth @better-auth/drizzle-adapter drizzle-orm better-sqlite3 nodemailer
-npm i -D drizzle-kit @types/better-sqlite3 @types/nodemailer dotenv oxlint oxfmt
+npm i -D drizzle-kit @types/better-sqlite3 @types/nodemailer dotenv oxlint oxfmt react-doctor
 npm i -D storybook @storybook/react-vite @storybook/addon-docs @storybook/addon-a11y
 ```
 
@@ -79,7 +80,7 @@ Keep the four Storybook packages on the same version.
 Keep `better-auth` and `@better-auth/drizzle-adapter` on the same version.
 
 Copy everything in `templates/` (including the dotfiles `.env.example`, `.dockerignore`,
-`.oxlintrc.json`, `.oxfmtrc.json` and the `.storybook/` folder) and replace the placeholders. Run `npm run fmt` once after
+`.oxlintrc.json`, `.oxfmtrc.json`, `doctor.config.json` and the `.storybook/` folder) and replace the placeholders. Run `npm run fmt` once after
 copying, so the scaffold's own files match the formatter. `docker-compose.yml` has an `app` service for development (no profile,
 so plain `docker compose up` starts it) and a `prod` service under the `prod` profile that builds
 the Coolify image. The dev service runs `scripts/dev-container.sh`: it keeps `node_modules` in a
@@ -221,7 +222,7 @@ first (wrapper, story, guide section), then use it. The "Design language" sectio
 
 Do all of this before reporting. Quote the output.
 
-1. `npm run typecheck`, `npm run lint`, `npm run fmt:check`, `npm run build` and
+1. `npm run typecheck`, `npm run lint`, `npm run fmt:check`, `npm run doctor`, `npm run build` and
    `npm run build-storybook` pass, and every story still renders (stories catch wrappers that
    screens changed). The `MODULE_LEVEL_DIRECTIVE "use client"`
    warnings from Base UI are harmless; Nitro's server build ignores `onwarn`, so leave them.
@@ -260,7 +261,7 @@ in that case (auth config, session and guard middleware, every server function, 
 Don't commit just to make it run unless the user asks. Exclude generated files from the judging
 (`src/db/auth-schema.ts`, `drizzle/`, `src/routeTree.gen.ts`, `package-lock.json`).
 
-After the loop, if any fix changed runtime behavior, rerun the typecheck, lint, format check, build, and the
+After the loop, if any fix changed runtime behavior, rerun the typecheck, lint, format check, `doctor`, build, and the
 browser e2e suite against the dev container (and the production image if the fix touched the
 Dockerfile, compose, or migrations). Update `AGENTS.md` if a fix added a rule or gotcha. Include
 the loop's report (rounds, fixes, skips with reasons, open questions) in your report.
@@ -287,6 +288,16 @@ Don't commit unless asked.
 
 ## Gotchas (all hit for real)
 
+- **TanStack route options have an order.** Type inference flows from earlier properties to
+  later ones: `params`, `validateSearch`, `loaderDeps`, `ssr`, `context`, `beforeLoad`, `loader`,
+  then `head`, `scripts`, `headers`, then `component`. `ssr: false` above `validateSearch` still
+  type-checks today but React Doctor flags it as an error; keep the order.
+- **React Doctor false positives.** Base UI `Button render={<a href=… />}` links get
+  `anchor-has-content` (the Button's children are the text; axe agrees), and deliberately
+  sequential sends (texts, emails) get `async-await-in-loop`. Check each finding against the code,
+  then silence a false positive with a per-file override in `doctor.config.json`, never by turning
+  the rule off everywhere. Default props that are inline functions (`format = (v) => …`) break
+  `useMemo` deps: hoist them to module constants.
 - **`useOptimistic` + `router.invalidate()` flickers.** `invalidate()` resolves about 10 ms before
   the refreshed rows render, so an optimistic toggle dropped when the transition ends shows the old
   value for a frame (checked → unchecked → checked). Use the pending-changes hook in

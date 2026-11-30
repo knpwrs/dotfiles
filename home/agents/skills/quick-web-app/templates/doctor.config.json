@@ -1,0 +1,13 @@
+{
+  "noScore": true,
+  "share": false,
+  "ignore": {
+    "files": [".output/**", "storybook-static/**", "drizzle/**"],
+    "overrides": [
+      {
+        "files": ["src/components/ui.tsx", "src/components/auth-shell.tsx"],
+        "rules": ["react-doctor/only-export-components"]
+      }
+    ]
+  }
+}

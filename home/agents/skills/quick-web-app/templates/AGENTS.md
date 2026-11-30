@@ -20,7 +20,7 @@ TODO(quick-web-app): fill in the versions from `package-lock.json` (major.minor 
 | Email           | Nodemailer over SMTP; Mailpit locally                                                                                   | https://nodemailer.com/, https://mailpit.axllent.org/docs/                                                                                                                                                                                                                                                                                                                                                                                           |
 | Deploy          | Docker image (`Dockerfile`) on Coolify, mounting the SQLite resource's volume at `/var/lib/sqlite`                      | https://coolify.io/docs/                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Design language | Storybook (`@storybook/react-vite`, docs and a11y addons; own Vite config in `.storybook/`)                             | https://storybook.js.org/docs, https://storybook.js.org/docs/writing-docs/mdx                                                                                                                                                                                                                                                                                                                                                                        |
-| Lint and format | oxlint (`.oxlintrc.json`) and oxfmt (`.oxfmtrc.json`)                                                                   | https://oxc.rs/docs/guide/usage/linter/config.md, https://oxc.rs/docs/guide/usage/formatter/config.md, https://oxc.rs/llms.txt                                                                                                                                                                                                                                                                                                                       |
+| Lint and format | oxlint (`.oxlintrc.json`), oxfmt (`.oxfmtrc.json`), React Doctor (`doctor.config.json`)                                                                   | https://oxc.rs/docs/guide/usage/linter/config.md, https://oxc.rs/docs/guide/usage/formatter/config.md, https://oxc.rs/llms.txt, https://react.doctor/docs                                                                                                                                                                                                                                                                                                                       |
 
 `node_modules` on the host exists only after `npm install` there; inside the dev container it's at
 `/app/node_modules` (`docker compose exec app ls node_modules/...`).
@@ -35,6 +35,7 @@ docker compose exec sqlite sqlite3 database.sqlite   # SQL shell on the app's da
 docker compose exec app npm run typecheck
 docker compose exec app npm run lint      # oxlint, warnings fail; lint:fix applies safe fixes
 docker compose exec app npm run fmt       # oxfmt writes; fmt:check only checks
+docker compose exec app npm run doctor    # React Doctor: React, TanStack and a11y checks (advisory)
 docker compose exec app npm run build
 docker compose exec app npm run storybook   # design language and components on :6006
 docker compose exec app npm run build-storybook
@@ -142,6 +143,12 @@ how to use it). Source: `src/design/design-language.mdx` and `src/components/ui.
 
 - After making code changes, run `npm run lint:fix`, then `npm run fmt`.
 - Before finishing, run `npm run lint` (oxlint with `--deny-warnings`) and `npm run fmt:check`.
+- Then run `npm run doctor` (React Doctor: hooks and render performance, TanStack route rules,
+  accessibility, security patterns, dependency health). Errors fail it; warnings don't, but treat
+  each new one as a finding to check: fix it, or, if it's a false positive, add the narrowest
+  override (the file and the rule) to `doctor.config.json` with the reason in the commit. It runs
+  with `--no-score`, so nothing about the code leaves the machine except the dependency list
+  (Socket.dev's check).
 - oxlint runs its recommended `correctness` rules with the `typescript`, `unicorn`, `oxc` and `react`
   plugins (React hooks rules included). Fix the code rather than disabling a rule; if a rule must
   be disabled, do it on the line with a comment that says why.
@@ -180,7 +187,7 @@ how to use it). Source: `src/design/design-language.mdx` and `src/components/ui.
 
 ## Verifying changes
 
-Run typecheck, lint, the format check, the build and `build-storybook`, then exercise the change in a real browser against `docker compose up`
+Run typecheck, lint, the format check, `doctor`, the build and `build-storybook`, then exercise the change in a real browser against `docker compose up`
 (Playwright works well; read emails through Mailpit's API at http://localhost:8025/api/v1). Check
 writes in the database (`docker compose exec sqlite sqlite3 database.sqlite`), not just the UI. Leave the database and Mailpit as you found them.
 

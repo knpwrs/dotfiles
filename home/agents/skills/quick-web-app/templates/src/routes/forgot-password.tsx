@@ -8,9 +8,9 @@ import { authClient } from '#/lib/auth-client';
 
 // Also the account setup page (?setup): new users get their first password from the same link.
 export const Route = createFileRoute('/forgot-password')({
-  ssr: false,
   validateSearch: (search: Record<string, unknown>): { setup?: boolean } =>
     search.setup ? { setup: true } : {},
+  ssr: false,
   component: ForgotPasswordPage,
 });
 

@@ -10,9 +10,9 @@ import { getSessionUser } from '#/lib/session';
 const AFTER_SIGN_IN = '/app';
 
 export const Route = createFileRoute('/sign-in')({
-  ssr: false,
   validateSearch: (search: Record<string, unknown>): { reset?: boolean } =>
     search.reset ? { reset: true } : {},
+  ssr: false,
   beforeLoad: async () => {
     if (await getSessionUser()) throw redirect({ to: AFTER_SIGN_IN });
   },

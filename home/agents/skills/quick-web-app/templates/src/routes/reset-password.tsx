@@ -7,11 +7,11 @@ import { Button, FormField, Notice, TextInput } from '#/components/ui';
 import { authClient } from '#/lib/auth-client';
 
 export const Route = createFileRoute('/reset-password')({
-  ssr: false,
   validateSearch: (search: Record<string, unknown>): { token?: string; error?: string } => ({
     token: typeof search.token === 'string' ? search.token : undefined,
     error: typeof search.error === 'string' ? search.error : undefined,
   }),
+  ssr: false,
   component: ResetPasswordPage,
 });
 
