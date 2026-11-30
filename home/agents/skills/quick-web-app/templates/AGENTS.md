@@ -57,6 +57,7 @@ TODO(quick-web-app): add a row for every route and feature module the app adds.
 | `src/routes/api/auth/$.ts`                                                       | Better Auth HTTP handler                                                                                                                             |
 | `src/lib/*.functions.ts`                                                         | Server functions                                                                                                                                     |
 | `src/lib/session.ts`                                                             | `getSessionUser` and the `requireUser` middleware                                                                                                    |
+| `src/lib/use-pending-changes.ts` | `usePendingChanges`: instant toggles that survive polling without flicker (not `useOptimistic`) |
 | `src/components/ui.tsx`                                                          | Base UI wrappers (Button, FormField, TextInput, QuantityInput, ChoiceGroup, Checkbox, Modal, SelectInput, icons) and shared pieces (Notice, Message) |
 | `src/components/ui.stories.tsx`, `src/design/design-language.mdx`, `.storybook/` | Storybook: every wrapper in every state; color, type, shape and voice                                                                                |
 | `src/components/route-error.tsx`                                                 | Retrying error screen for signed-in routes (`errorComponent`)                                                                                        |
@@ -91,8 +92,10 @@ TODO(quick-web-app): add a row for every route and feature module the app adds.
   Anything that depends on "today" uses an explicit time zone, because containers run in UTC.
 - **Data freshness** on signed-in pages: poll with `router.invalidate()` while the tab is visible.
   Pause polling while a dialog is open (a failed refresh would replace the page and lose unsaved
-  input). Quick toggles use `useOptimistic` and a write queue (one request at a time, in click
-  order), then `router.invalidate()`; dialog saves go through the same queue and send only the
+  input). Quick toggles show at once through `usePendingChanges`
+  (`src/lib/use-pending-changes.ts`: pending changes laid over the loaded rows until loaded rows
+  show them) and a write queue (one request at a time, in click order), then
+  `router.invalidate()`; dialog saves go through the same queue and send only the
   fields that changed. Every action shows failures (`error.message`). Signed-in routes with a
   loader set `errorComponent: RouteError`, which keeps retrying.
 - **Forms**: Base UI `Form` with `onFormSubmit(values)` and an `errors` map keyed by field `name`;
@@ -145,6 +148,10 @@ how to use it). Source: `src/design/design-language.mdx` and `src/components/ui.
 
 ## Gotchas
 
+- **Don't use `useOptimistic` for toggles.** `router.invalidate()` resolves a moment before the
+  refreshed rows render, so the optimistic value drops back for a frame and the box flickers
+  (checked → unchecked → checked). `usePendingChanges` keeps each change shown until loaded rows
+  show it.
 - **The SQLite file must already exist.** In Docker it's created by the `sqlite` service
   (`peakimages/sqlite`, the image Coolify uses) in the shared volume; the app opens it with
   `fileMustExist` and refuses to start without it, instead of writing to the container's own

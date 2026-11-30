@@ -34,7 +34,7 @@ and `__APP_SLUG__` (lowercase, used for the DB name and user) everywhere.
 | Database | SQLite, run the way Coolify does (https://coolify.io/docs/databases/sqlite): a `peakimages/sqlite` container owns a volume and creates the file (WAL), the app mounts the volume at `/var/lib/sqlite` and opens `DATABASE_PATH` with Drizzle + `better-sqlite3` (one connection per process, `scripts/sqlite.mjs`). Migrations in `drizzle/` via drizzle-kit, applied on container start by `scripts/migrate.mjs`. Only reach for Postgres if the user asks or the app needs several app instances |
 | Auth | Better Auth, self-hosted, through its Drizzle adapter on the same SQLite database. Email and password with **no sign-up endpoint**: every password (including the first) is set from an emailed link, which also verifies the email. Optional `ALLOWED_EMAILS` gate |
 | Email | Nodemailer over SMTP. Mailpit locally |
-| Live updates | Poll with `router.invalidate()` every few seconds, plus `useOptimistic` for instant feedback. Don't add a realtime service for small apps |
+| Live updates | Poll with `router.invalidate()` every few seconds, plus pending changes laid over the loaded rows for instant feedback ([references/pending-changes.md](references/pending-changes.md); not `useOptimistic`, which flickers). Don't add a realtime service for small apps |
 | Local dev | Everything in Docker: `docker compose up` runs SQLite, Mailpit, and the app (`vite dev` with hot reload, source bind-mounted) on :3000. Ken develops in Docker, so don't make him run Node on the host |
 | Deploy | Coolify: Dockerfile build pack, plus a Coolify SQLite database resource whose volume is mounted into the app. Single instance |
 | Lint and format | oxlint (recommended `correctness` rules; `typescript`, `unicorn`, `oxc`, `react` plugins) and oxfmt (2 spaces, single quotes, Tailwind class sorting, otherwise defaults). Configs in `templates/` |
@@ -203,11 +203,12 @@ first (wrapper, story, guide section), then use it. The "Design language" sectio
 - **Live-ish data**: in the component, `setInterval(() => router.invalidate(), 5000)` while
   `document.visibilityState === 'visible'`, also triggered on `visibilitychange`, and paused while
   a dialog is open (a failed refresh would replace the page and lose unsaved input). For
-  mutations: `startTransition(async () => { addOptimistic(m); await enqueue(() => mutate(m));
-  await router.invalidate() })`, where `enqueue` chains writes on a `useRef` promise so they go
-  out one at a time in click order. Dialog saves use the same queue and send only changed fields.
-  Show every failure's `error.message`. Key the component on the record id so optimistic state
-  resets between records.
+  quick toggles, use the template's `usePendingChanges` (`src/lib/use-pending-changes.ts`; how
+  and why in [references/pending-changes.md](references/pending-changes.md)): it shows each click at once and
+  keeps it until loaded rows show it, with writes through an `enqueue` that chains them on a
+  `useRef` promise (one at a time, in click order). Not `useOptimistic` (see Gotchas). Dialog saves
+  use the same queue and send only changed fields. Show every failure's `error.message`. Key the
+  component on the record id so pending changes reset between records.
 - **Validate, don't coerce**: booleans must be `typeof x === 'boolean'` (`Boolean('false')` is
   true), dates must round-trip through `Date` (rejects `2026-02-30`), integer ids must be safe integers (`Number.isSafeInteger`).
   Refuse records the app's own rules make useless (e.g. a run dated in the past).
@@ -286,6 +287,11 @@ Don't commit unless asked.
 
 ## Gotchas (all hit for real)
 
+- **`useOptimistic` + `router.invalidate()` flickers.** `invalidate()` resolves about 10 ms before
+  the refreshed rows render, so an optimistic toggle dropped when the transition ends shows the old
+  value for a frame (checked → unchecked → checked). Use the pending-changes hook in
+  [references/pending-changes.md](references/pending-changes.md), and test toggles with a
+  MutationObserver on `aria-checked`, not just the final state.
 - **Compose `environment:` beats `.env`** in the dev container: `vite.config.ts` only fills unset
   vars from `.env`. Never pass an optional var as `${VAR:-}` to the dev `app` service: an empty
   string counts as set and silently wipes the `.env` value. For a test-only override, use an extra
