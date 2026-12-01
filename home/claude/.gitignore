@@ -11,5 +11,6 @@ skills/*
 skills/.trash/
 skills/synced/
 !settings.json
+!CLAUDE.md
 !agents
 !agents/video-producer.md
