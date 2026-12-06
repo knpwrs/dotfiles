@@ -1,5 +1,5 @@
 // App tables go here. Auth tables (user, session, account, verification) are generated
-// into ./auth-schema.ts by `npx auth@<better-auth version> generate` and re-exported below.
+// into ./auth-schema.ts by `pnpm dlx auth@<better-auth version> generate` and re-exported below.
 export * from './auth-schema';
 
 // SQLite has no boolean, date or uuid types: booleans are 0/1 integers (`mode: 'boolean'`),

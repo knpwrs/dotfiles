@@ -1,0 +1,11 @@
+# pnpm settings (pnpm 11+ reads them here, not from .npmrc or package.json).
+#
+# pnpm runs no dependency install scripts unless they're listed here, and with strictDepBuilds (on
+# by default) an unlisted script fails the install. List every package that has one: true only if
+# it needs its script to work, false otherwise.
+allowBuilds:
+  # Ships prebuilt binaries for every platform (Alpine/musl included). Its install script would
+  # run node-gyp, which fails in the Alpine images (no Python or compiler).
+  better-sqlite3: false
+  # The binary comes from a platform package; the script only double-checks it.
+  esbuild: false

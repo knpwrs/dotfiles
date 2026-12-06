@@ -3,7 +3,7 @@ name: quick-web-app
 description: >
   Build a small full-stack web app on Ken's preferred self-hosted stack, from an empty or new repo
   through to a verified, Coolify-ready Docker image. Stack: TanStack Start (Nitro, Node), Tailwind
-  v4, Base UI for every foundational component, a Storybook design language built first, Drizzle + SQLite (better-sqlite3) in Coolify's SQLite resource, self-hosted Better
+  v4, Base UI for every foundational component, a Storybook design language built first, Drizzle + SQLite (better-sqlite3) in Coolify's SQLite resource, pnpm with versions pinned by mise, self-hosted Better
   Auth (email and password, set from emailed links), Nodemailer over SMTP, SQLite and Mailpit via
   docker compose for local dev, and a Dockerfile for Coolify. Use when asked to build, scaffold, or "spin up" a
   quick app, internal tool, form, tracker, or small CRUD site, or to replace a spreadsheet or Notion
@@ -37,7 +37,9 @@ and `__APP_SLUG__` (lowercase, used for the DB name and user) everywhere.
 | Live updates | Poll with `router.invalidate()` every few seconds, plus pending changes laid over the loaded rows for instant feedback ([references/pending-changes.md](references/pending-changes.md); not `useOptimistic`, which flickers). Don't add a realtime service for small apps |
 | Local dev | Everything in Docker: `docker compose up` runs SQLite, Mailpit, and the app (`vite dev` with hot reload, source bind-mounted) on :3000. Ken develops in Docker, so don't make him run Node on the host |
 | Deploy | Coolify: Dockerfile build pack, plus a Coolify SQLite database resource whose volume is mounted into the app. Single instance |
-| Lint and format | oxlint (recommended `correctness` rules; `typescript`, `unicorn`, `oxc`, `react` plugins) and oxfmt (2 spaces, single quotes, Tailwind class sorting, otherwise defaults), plus React Doctor (`npm run doctor`: React, TanStack route, accessibility and security rules; `--no-score`, so nothing is uploaded but the dependency list for Socket.dev's check). Configs in `templates/` |
+| Tool versions | mise: `mise.toml` pins Node (major, matching the `node:<major>-alpine` images) and pnpm (exact, latest release). The Dockerfile and dev container read the pnpm version from it |
+| Package manager | pnpm. Settings in `pnpm-workspace.yaml` (pnpm 11+ ignores `.npmrc` for them), including `allowBuilds`, the list of dependency install scripts that may run. Never npm or npx in the app (`pnpm dlx`) |
+| Lint and format | oxlint (recommended `correctness` rules; `typescript`, `unicorn`, `oxc`, `react` plugins) and oxfmt (2 spaces, single quotes, Tailwind class sorting, otherwise defaults), plus React Doctor (`pnpm run doctor`: React, TanStack route, accessibility and security rules; `--no-score`, so nothing is uploaded but the dependency list for Socket.dev's check). Configs in `templates/` |
 
 Ask only about decisions the request leaves open that change the build: who signs in (nobody,
 anyone, or an allowlist), what is public versus signed-in, and the data model. Don't ask about the
@@ -51,14 +53,24 @@ Check free ports first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`). Ken's machine oft
 on 3000 and other Mailpits on 1025/8025. Every published port can be overridden with an env var.
 SQLite publishes no port.
 
+Copy `templates/mise.toml` into the repo first, replace `__PNPM_VERSION__` with
+`mise latest pnpm`, then `mise trust && mise install`. Host commands in the repo then get those
+versions from mise's shell activation; elsewhere, prefix them with
+`mise exec node@24 pnpm@<version> --`.
+
 ```bash
 # In a scratch dir, then copy into the repo (the CLI wants an empty target):
-npx -y @tanstack/cli@latest create <slug> --framework React --no-examples --no-git --no-intent \
-  --no-toolchain --deployment nitro --package-manager npm --no-install -y
+mise exec node@24 pnpm@<version> -- pnpm dlx @tanstack/cli@latest create <slug> --framework React --no-examples --no-git --no-intent \
+  --no-toolchain --deployment nitro --package-manager pnpm --no-install -y
 ```
 
 Copy `tsconfig.json`, `tsr.config.json`, `src/router.tsx` and `package.json` from the scaffold.
-Drop the devtools packages and plugin. Then set the scripts:
+Drop the devtools packages and plugin. Don't copy the scaffold's `.npmrc` or
+`pnpm-workspace.yaml`, and delete its `pnpm` field from `package.json` (pnpm 11+ ignores it): use
+`templates/pnpm-workspace.yaml` instead, copied before installing anything. Delete any
+`packageManager` or `devEngines.packageManager` field too: `mise.toml` is the only pin, and a
+second one drifts (an older host pnpm can't switch to a newer pinned major anyway: pnpm 10 fails
+with "Failed to switch pnpm" on 12). Then set the scripts:
 
 ```json
 "dev": "vite dev --port 3000", "build": "vite build", "start": "node .output/server/index.mjs",
@@ -70,22 +82,31 @@ Drop the devtools packages and plugin. Then set the scripts:
 ```
 
 ```bash
-npm i @base-ui/react better-auth @better-auth/drizzle-adapter drizzle-orm better-sqlite3 nodemailer
-npm i -D drizzle-kit @types/better-sqlite3 @types/nodemailer dotenv oxlint oxfmt react-doctor
-npm i -D storybook @storybook/react-vite @storybook/addon-docs @storybook/addon-a11y
+pnpm add @base-ui/react better-auth @better-auth/drizzle-adapter drizzle-orm better-sqlite3 nodemailer
+pnpm add -D drizzle-kit @types/better-sqlite3 @types/nodemailer dotenv oxlint oxfmt react-doctor
+pnpm add -D storybook @storybook/react-vite @storybook/addon-docs @storybook/addon-a11y
 ```
+
+pnpm fails an install that reaches a dependency install script `allowBuilds` doesn't list
+(`ERR_PNPM_IGNORED_BUILDS`, naming the packages). Add each one to `pnpm-workspace.yaml`: `false`
+unless the package can't work without its script (check its `package.json` `scripts.install` /
+`postinstall`), then rerun. Never `true` for better-sqlite3 (see Gotchas). pnpm also skips
+versions published in the last day (`minimumReleaseAge`), so "latest" can be a day behind npm.
+pnpm 12 also lists packages that ship agent skills (the TanStack ones) under "Packages awaiting
+approval". Leave them pending: the skill files are read straight from `node_modules` (see
+`AGENTS.md`), and approving only adds a `permissions` block.
 
 Keep the four Storybook packages on the same version.
 
 Keep `better-auth` and `@better-auth/drizzle-adapter` on the same version.
 
 Copy everything in `templates/` (including the dotfiles `.env.example`, `.dockerignore`,
-`.oxlintrc.json`, `.oxfmtrc.json`, `doctor.config.json` and the `.storybook/` folder) and replace the placeholders. Run `npm run fmt` once after
+`.oxlintrc.json`, `.oxfmtrc.json`, `doctor.config.json` and the `.storybook/` folder) and replace the placeholders. Run `pnpm run fmt` once after
 copying, so the scaffold's own files match the formatter. `docker-compose.yml` has an `app` service for development (no profile,
 so plain `docker compose up` starts it) and a `prod` service under the `prod` profile that builds
 the Coolify image. The dev service runs `scripts/dev-container.sh`: it keeps `node_modules` in a
-named volume (Linux native binaries, not the host's), runs `npm ci` only when
-`package-lock.json` changes, applies migrations, then starts `vite dev --host 0.0.0.0`. Then:
+named volume (Linux native binaries, not the host's), installs the pnpm version from `mise.toml`, runs
+`pnpm install --frozen-lockfile` only when `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changes, applies migrations, then starts `vite dev --host 0.0.0.0`. Then:
 
 ```bash
 cp .env.example .env   # set BETTER_AUTH_SECRET=$(openssl rand -base64 32), ALLOWED_EMAILS if gated
@@ -98,7 +119,7 @@ Commit `.env.example`.
 The templates include `AGENTS.md` (the guide for coding agents: stack, versions, where the docs
 are, commands, file map, conventions, gotchas) and `CLAUDE.md`, which only imports it
 (`@AGENTS.md`) so Claude Code reads the same file. Fill in every `TODO(quick-web-app):` in `AGENTS.md`
-as the app takes shape: the summary, versions from `package-lock.json`, a file-map row per route
+as the app takes shape: the summary, versions from `pnpm-lock.yaml`, a file-map row per route
 and feature, and the app's own rules. Before reporting, `grep -rn 'TODO(quick-web-app)' AGENTS.md src` must
 print nothing. Update `AGENTS.md` whenever a later change adds a route, a convention, or a gotcha.
 
@@ -125,8 +146,8 @@ is assembled from the same parts.
    and its labeling. Stories that open overlays (dialogs, menus) use
    `parameters: { docs: { story: { inline: false, height: '320px' } } }` so they render in their
    own frame instead of covering the guide.
-4. Check it: `docker compose exec app npm run build-storybook` passes, and with
-   `docker compose exec app npm run storybook` (http://localhost:6006) open every story and the
+4. Check it: `docker compose exec app pnpm run build-storybook` passes, and with
+   `docker compose exec app pnpm run storybook` (http://localhost:6006) open every story and the
    docs page in Playwright, in light and dark (`page.emulateMedia({ colorScheme: 'dark' })`),
    with no console errors, and look at the screenshots. The guide renders its examples after
    load: wait until the number of `.docs-story` elements matches its component sections. Fix contrast, truncation and focus
@@ -139,7 +160,7 @@ first (wrapper, story, guide section), then use it. The "Design language" sectio
 ## 3. Data model and migrations
 
 1. Generate the auth tables:
-   `npx -y auth@<installed better-auth version> generate --config src/server/auth.server.ts --output src/db/auth-schema.ts -y`.
+   `pnpm dlx auth@<installed better-auth version> generate --config src/server/auth.server.ts --output src/db/auth-schema.ts -y`.
    Shell-source `.env` first so the config loads, and point `DATABASE_PATH` at an empty scratch
    file (`node -e "new (require('better-sqlite3'))('/tmp/x.sqlite').close()"`): the config opens
    the database, and `scripts/sqlite.mjs` refuses to create one.
@@ -150,8 +171,8 @@ first (wrapper, story, guide section), then use it. The "Design language" sectio
    anything that changes over time but must stay fixed for past records (such as prices) on the
    parent row.
 3. `docker compose up -d --wait`, then
-   `docker compose exec app npm run db:generate -- --name init` and
-   `docker compose exec app npm run db:migrate` (restarting `app` also migrates). Then check the
+   `docker compose exec app pnpm run db:generate --name init` and
+   `docker compose exec app pnpm run db:migrate` (restarting `app` also migrates). Then check the
    schema with `docker compose exec sqlite sqlite3 database.sqlite .schema`. SQLite can't alter
    or drop most column properties in place, so later drizzle-kit migrations may rebuild a table;
    read the generated SQL.
@@ -222,15 +243,14 @@ first (wrapper, story, guide section), then use it. The "Design language" sectio
 
 Do all of this before reporting. Quote the output.
 
-1. `npm run typecheck`, `npm run lint`, `npm run fmt:check`, `npm run doctor`, `npm run build` and
-   `npm run build-storybook` pass, and every story still renders (stories catch wrappers that
+1. `pnpm run typecheck`, `pnpm run lint`, `pnpm run fmt:check`, `pnpm run doctor`, `pnpm run build` and
+   `pnpm run build-storybook` pass, and every story still renders (stories catch wrappers that
    screens changed). The `MODULE_LEVEL_DIRECTIVE "use client"`
    warnings from Base UI are harmless; Nitro's server build ignores `onwarn`, so leave them.
-2. **Linux lockfile check** (again after every `npm install`). npm on macOS sometimes leaves optional wasm transitive dependencies
-   out of `package-lock.json` (for example "Missing: @emnapi/core from lock file"), and then
-   `npm ci` fails in Docker. Check with
-   `docker run --rm -v "$PWD/package.json:/app/package.json:ro" -v "$PWD/package-lock.json:/app/package-lock.json:ro" -w /app node:24-alpine npm ci --ignore-scripts --dry-run`.
-   If it fails, `rm -rf node_modules package-lock.json && npm install` and check again.
+2. **Frozen install on Linux** (again after adding a dependency). The dev container's start and
+   the image build both run `pnpm install --frozen-lockfile`; a lockfile out of step with
+   `package.json`, or an install script missing from `allowBuilds`, fails them. Read the `app`
+   logs after a restart rather than assuming it came up.
 3. `docker compose up -d --wait`, wait for `curl localhost:3000`, and check that a host-side edit
    shows up without a restart (hot reload through the bind mount).
 4. `docker compose --profile prod up -d --build --wait prod`. The logs must show
@@ -259,7 +279,7 @@ with sign-in, server functions, and SQL is security-sensitive, so make sure roun
 fails in a repo with no commits or remote; tell the review subagent to do the same review by hand
 in that case (auth config, session and guard middleware, every server function, SQL, Dockerfile).
 Don't commit just to make it run unless the user asks. Exclude generated files from the judging
-(`src/db/auth-schema.ts`, `drizzle/`, `src/routeTree.gen.ts`, `package-lock.json`).
+(`src/db/auth-schema.ts`, `drizzle/`, `src/routeTree.gen.ts`, `pnpm-lock.yaml`).
 
 After the loop, if any fix changed runtime behavior, rerun the typecheck, lint, format check, `doctor`, build, and the
 browser e2e suite against the dev container (and the production image if the fix touched the
@@ -324,8 +344,9 @@ Don't commit unless asked.
 - **Auth email sending is fire-and-forget** (`sendInBackground`). The setup hook still does a user
   lookup (and an insert the first time) only for allowed emails, a small timing difference that
   reviews will flag; it's rate-limited and only matters until the person finishes setup.
-- **macOS npm drops Linux-only lockfile entries** on almost every `npm install` (the `@emnapi`
-  packages). Rerun the Linux lockfile check after installing anything.
+- **pnpm 11+ moved its settings.** `.npmrc` holds only registry and auth settings, the `pnpm`
+  field in `package.json` is ignored, and `npm_config_*` env vars are ignored (`pnpm_config_*`).
+  Put settings in `pnpm-workspace.yaml`, and copy it into the image before `pnpm install`.
 - **Don't shell-source `.env` when `MAIL_FROM` is unquoted**: the `<` breaks it. The template quotes it.
 - **TanStack Start's CSRF middleware** returns a bare `403 Forbidden` to server-function requests
   without the browser's headers. That's not your auth guard. See the e2e reference.
@@ -333,10 +354,11 @@ Don't commit unless asked.
   installs `drizzle-orm` and `better-sqlite3`, pinned from the lockfile, for the migration script,
   and both copies of better-sqlite3 are pruned to the `linuxmusl` binaries. Keep it that way:
   about 280 MB instead of over 600 MB.
-- **better-sqlite3 + `npm ci` = compile attempt.** It ships prebuilt binaries for every platform
-  (including Alpine/musl), but also a `binding.gyp`, so plain `npm ci` runs `node-gyp rebuild` and
-  fails without Python and a compiler. Every install in Docker uses `--ignore-scripts`; the
-  binaries load fine without install scripts.
+- **better-sqlite3's install script = compile attempt.** It ships prebuilt binaries for every
+  platform (including Alpine/musl), but its install script runs `prebuild-install || node-gyp
+  rebuild`, which fails without Python and a compiler. Keep it `false` in `allowBuilds`; the
+  binaries load fine without it. Versions before the bundled `prebuilds/` folder (12.4 and
+  older) don't work this way: use a current release.
 - **Drizzle 0.45 has no `node:sqlite` driver**, and `node:sqlite` is still experimental. Use
   `better-sqlite3`.
 - **Coolify's SQLite image** (`peakimages/sqlite:3.54.1-v0.2.0` for new resources) creates
@@ -352,7 +374,7 @@ Don't commit unless asked.
   `.storybook/vite.config.ts` (Tailwind, React, the `#/` alias only).
 - **oxfmt mangles MDX** (it formats `.mdx` as Markdown: `{/* */}` comments break the build and
   `__APP_NAME__` turns into bold). The template `.oxfmtrc.json` ignores `**/*.mdx`; replace the
-  placeholders before the first `npm run fmt`.
+  placeholders before the first `pnpm run fmt`.
 - **Storybook docs pages stay light in dark mode.** Put design-language swatches on the app's own
   page background (as the template does), or their labels vanish in dark mode.
 - **Storybook MDX has no GitHub-flavored Markdown**: a `|` table renders as raw text. Use lists or
@@ -363,5 +385,6 @@ Don't commit unless asked.
   project), so swatches in the design-language page can use plain class names.
 - **`useHydrated` comes from `@tanstack/react-router`.**
 - **TanStack ships version-matched docs** as agent skills inside the packages
-  (`node_modules/@tanstack/*/skills/**/SKILL.md`). Prefer them over web docs, which describe the
+  (`node_modules/@tanstack/*/skills/**/SKILL.md`; pnpm keeps transitive packages such as
+  `start-client-core` and `router-core` under `node_modules/.pnpm/node_modules/@tanstack/`). Prefer them over web docs, which describe the
   latest release.

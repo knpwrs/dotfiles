@@ -37,7 +37,7 @@ services:
       - sqlite:/var/lib/sqlite
     ports:
       - '${APP_PORT:-3000}:3000'
-      - '${STORYBOOK_PORT:-6006}:6006' # docker compose exec app npm run storybook
+      - '${STORYBOOK_PORT:-6006}:6006' # docker compose exec app pnpm run storybook
     depends_on:
       sqlite:
         condition: service_healthy

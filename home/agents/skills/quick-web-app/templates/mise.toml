@@ -1,0 +1,7 @@
+# Tool versions for this project (https://mise.jdx.dev): `mise install` once, and mise's shell
+# activation puts them on PATH here. The Dockerfile and scripts/dev-container.sh install the pnpm
+# version below; keep node's major in step with the node:<major>-alpine images there and in
+# docker-compose.yml.
+[tools]
+node = "24"
+pnpm = "__PNPM_VERSION__"

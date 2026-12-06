@@ -9,7 +9,7 @@
   "ignorePatterns": [
     "src/routeTree.gen.ts",
     "drizzle/**",
-    "package-lock.json",
+    "pnpm-lock.yaml",
     "storybook-static/**",
     "**/*.mdx"
   ]

@@ -7,8 +7,8 @@ gain Playwright as a dependency.
 ## Setup
 
 ```bash
-mkdir -p "$SCRATCH/e2e" && cd "$SCRATCH/e2e" && npm init -y >/dev/null
-npm i playwright        # use the cached browsers: chromium.launch({ channel: 'chrome' })
+mkdir -p "$SCRATCH/e2e" && cd "$SCRATCH/e2e" && pnpm init >/dev/null
+pnpm add playwright     # use the cached browsers: chromium.launch({ channel: 'chrome' })
 cp <skill>/references/sql-client.mjs .   # SQL access to the app's SQLite file (see below)
 ```
 

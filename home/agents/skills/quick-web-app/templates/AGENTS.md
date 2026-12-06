@@ -7,11 +7,11 @@ TODO(quick-web-app): one paragraph on what the app does and who uses it (who is 
 Read the docs for the installed version before using an API you're unsure of. Several of these
 libraries changed a lot recently, so older training data is often wrong.
 
-TODO(quick-web-app): fill in the versions from `package-lock.json` (major.minor is enough).
+TODO(quick-web-app): fill in the versions from `pnpm-lock.yaml` (major.minor is enough).
 
 | Concern         | Choice (version)                                                                                                        | Docs                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework       | TanStack Start + TanStack Router, React, Vite                                                                           | Version-matched guides ship in the packages: `node_modules/@tanstack/start-client-core/skills/start-core/**/SKILL.md` (server functions, middleware, server routes, execution model), `node_modules/@tanstack/router-core/skills/router-core/**/SKILL.md` (loaders, navigation, SSR, auth guards), `node_modules/@tanstack/react-start/skills/`. Web: https://tanstack.com/start/latest/docs/framework/react/overview, https://tanstack.com/llms.txt |
+| Framework       | TanStack Start + TanStack Router, React, Vite                                                                           | Version-matched guides ship in the packages: `node_modules/.pnpm/node_modules/@tanstack/start-client-core/skills/start-core/**/SKILL.md` (server functions, middleware, server routes, execution model), `node_modules/.pnpm/node_modules/@tanstack/router-core/skills/router-core/**/SKILL.md` (loaders, navigation, SSR, auth guards), `node_modules/@tanstack/react-start/skills/`. Web: https://tanstack.com/start/latest/docs/framework/react/overview, https://tanstack.com/llms.txt |
 | Server runtime  | Nitro, `node-server` preset; output in `.output/`                                                                       | https://nitro.build/guide                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | UI components   | Base UI `@base-ui/react` for every foundational component (not the old `@base-ui-components/react`)                     | https://base-ui.com/llms.txt, then each component's page as Markdown, e.g. https://base-ui.com/react/components/dialog.md                                                                                                                                                                                                                                                                                                                            |
 | Styling         | Tailwind CSS 4 (CSS-first config in `src/styles.css`, no `tailwind.config`)                                             | https://tailwindcss.com/docs                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -22,7 +22,7 @@ TODO(quick-web-app): fill in the versions from `package-lock.json` (major.minor 
 | Design language | Storybook (`@storybook/react-vite`, docs and a11y addons; own Vite config in `.storybook/`)                             | https://storybook.js.org/docs, https://storybook.js.org/docs/writing-docs/mdx                                                                                                                                                                                                                                                                                                                                                                        |
 | Lint and format | oxlint (`.oxlintrc.json`), oxfmt (`.oxfmtrc.json`), React Doctor (`doctor.config.json`)                                                                   | https://oxc.rs/docs/guide/usage/linter/config.md, https://oxc.rs/docs/guide/usage/formatter/config.md, https://oxc.rs/llms.txt, https://react.doctor/docs                                                                                                                                                                                                                                                                                                                       |
 
-`node_modules` on the host exists only after `npm install` there; inside the dev container it's at
+`node_modules` on the host exists only after `pnpm install` there; inside the dev container it's at
 `/app/node_modules` (`docker compose exec app ls node_modules/...`).
 
 ## Commands
@@ -32,14 +32,15 @@ Development runs entirely in Docker:
 ```bash
 docker compose up                         # app :3000 (vite dev, hot reload), Mailpit :8025, SQLite
 docker compose exec sqlite sqlite3 database.sqlite   # SQL shell on the app's database
-docker compose exec app npm run typecheck
-docker compose exec app npm run lint      # oxlint, warnings fail; lint:fix applies safe fixes
-docker compose exec app npm run fmt       # oxfmt writes; fmt:check only checks
-docker compose exec app npm run doctor    # React Doctor: React, TanStack and a11y checks (advisory)
-docker compose exec app npm run build
-docker compose exec app npm run storybook   # design language and components on :6006
-docker compose exec app npm run build-storybook
-docker compose exec app npm run db:generate -- --name <change>   # after editing src/db/schema.ts
+docker compose exec app pnpm run typecheck
+docker compose exec app pnpm run lint     # oxlint, warnings fail; lint:fix applies safe fixes
+docker compose exec app pnpm run fmt      # oxfmt writes; fmt:check only checks
+docker compose exec app pnpm run doctor   # React Doctor: React, TanStack and a11y checks (advisory)
+docker compose exec app pnpm run build
+docker compose exec app pnpm run storybook   # design language and components on :6006
+docker compose exec app pnpm run build-storybook
+docker compose exec app pnpm run db:generate --name <change>   # after editing src/db/schema.ts
+docker compose exec app pnpm add <package>   # a package with an install script needs allowBuilds (Gotchas)
 docker compose restart app                # applies new migrations (also on every start)
 docker compose --profile prod up --build prod   # the production image on :3001
 ```
@@ -63,7 +64,7 @@ TODO(quick-web-app): add a row for every route and feature module the app adds.
 | `src/components/ui.stories.tsx`, `src/design/design-language.mdx`, `.storybook/` | Storybook: every wrapper in every state; color, type, shape and voice                                                                                |
 | `src/components/route-error.tsx`                                                 | Retrying error screen for signed-in routes (`errorComponent`)                                                                                        |
 | `src/server/*.server.ts`                                                         | Server-only: Drizzle client (`db.server.ts`), Better Auth config, mailer                                                                             |
-| `src/db/schema.ts`, `src/db/auth-schema.ts`                                      | App tables; auth tables (generated by `npx auth@<better-auth version> generate`, don't hand-edit)                                                    |
+| `src/db/schema.ts`, `src/db/auth-schema.ts`                                      | App tables; auth tables (generated by `pnpm dlx auth@<better-auth version> generate`, don't hand-edit)                                                    |
 | `drizzle/`                                                                       | SQL migrations. Generate, never hand-write                                                                                                           |
 | `scripts/sqlite.mjs`, `scripts/migrate.mjs`, `scripts/dev-container.sh`          | Opens the SQLite file (shared by the server and migrations); migrations on container start; the dev container entry point                            |
 
@@ -119,7 +120,7 @@ TODO(quick-web-app): add the app's own rules (business rules, time zones, who ma
 
 ## Design language (required for all UI)
 
-The design language lives in Storybook (`docker compose exec app npm run storybook`, then
+The design language lives in Storybook (`docker compose exec app pnpm run storybook`, then
 **Design language > Guide** at http://localhost:6006). It has two halves: foundations (color
 roles, type, shape and spacing, voice) and components (every wrapper in `src/components/ui.tsx`
 plus shared patterns such as section cards and messages, each shown live with rules for when and
@@ -136,14 +137,14 @@ how to use it). Source: `src/design/design-language.mdx` and `src/components/ui.
   `ui.tsx`, a story in `ui.stories.tsx` (every state), and a section with usage rules in the guide.
 - **Change it in one place.** Changing how a component looks or behaves means updating its
   wrapper, story and guide section together.
-- **Check it.** `npm run build-storybook` passes, and the touched stories and the guide look right
+- **Check it.** `pnpm run build-storybook` passes, and the touched stories and the guide look right
   in light and dark. A UI change that skips the design language isn't done.
 
 ## Linting and formatting
 
-- After making code changes, run `npm run lint:fix`, then `npm run fmt`.
-- Before finishing, run `npm run lint` (oxlint with `--deny-warnings`) and `npm run fmt:check`.
-- Then run `npm run doctor` (React Doctor: hooks and render performance, TanStack route rules,
+- After making code changes, run `pnpm run lint:fix`, then `pnpm run fmt`.
+- Before finishing, run `pnpm run lint` (oxlint with `--deny-warnings`) and `pnpm run fmt:check`.
+- Then run `pnpm run doctor` (React Doctor: hooks and render performance, TanStack route rules,
   accessibility, security patterns, dependency health). Errors fail it; warnings don't, but treat
   each new one as a finding to check: fix it, or, if it's a false positive, add the narrowest
   override (the file and the rule) to `doctor.config.json` with the reason in the commit. It runs
@@ -163,9 +164,16 @@ how to use it). Source: `src/design/design-language.mdx` and `src/components/ui.
   (`peakimages/sqlite`, the image Coolify uses) in the shared volume; the app opens it with
   `fileMustExist` and refuses to start without it, instead of writing to the container's own
   filesystem and losing data on the next deploy.
-- **Install dependencies with `--ignore-scripts`** in Docker (the Dockerfile and
-  `scripts/dev-container.sh` do). better-sqlite3 ships prebuilt binaries, but its `binding.gyp`
-  makes a plain `npm ci` try to compile it, and the Alpine images have no compiler.
+- **Node and pnpm come from mise** (`mise.toml`; run `mise install` after it changes). The
+  Dockerfile and `scripts/dev-container.sh` read the pnpm version from it, so change versions
+  there only (and the `node:<major>-alpine` tags with node's major). pnpm settings live in
+  `pnpm-workspace.yaml`, not `.npmrc`. Never add, run or install packages with npm or npx (`pnpm dlx` instead); npm only installs pnpm
+  itself in the images.
+- **Dependency install scripts run only if `pnpm-workspace.yaml`'s `allowBuilds` lists them as
+  `true`**, and an unlisted one fails the install (`ERR_PNPM_IGNORED_BUILDS`). When a new package
+  hits that, add it as `false` unless it can't work without its script, then check it in Docker.
+  better-sqlite3 stays `false`: it ships prebuilt binaries, and its script would try to compile it
+  in the Alpine images, which have no compiler.
 - **Single instance only.** SQLite is a file on one server; never run more than one app container
   against it on different hosts.
 
