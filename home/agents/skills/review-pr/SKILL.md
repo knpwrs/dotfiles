@@ -2,7 +2,7 @@
 name: review-pr
 description: >
   Review someone's pull request, verify every finding against the code at the PR's head, and draft
-  inline review comments for the ones that hold up. A fresh subagent runs /code-review and only
+  inline review comments for the ones that hold up. /code-review runs in a fresh context and only
   reports; you check each finding (is it real, reachable, introduced by this PR, and is any
   suggested fix correct), drop the rest with a reason, and draft short comments. Posts nothing
   until the user approves the drafts, then posts them as one review. Use when asked to review,
@@ -25,9 +25,9 @@ someone else's PR.
 ## Permissions
 
 Allowed without asking: reading the PR with `gh`, fetching its head into a local ref, reading
-files, spawning the review subagent, and writing to the scratchpad. Ask first: posting anything.
-Never approve, request changes, resolve threads, or check out the PR over the user's working
-tree.
+files, invoking `/code-review`, spawning the review subagent, and writing to the scratchpad.
+Ask first: posting anything. Never approve, request changes, resolve threads, or check out the
+PR over the user's working tree.
 
 ## 1. Load the PR
 
@@ -40,18 +40,31 @@ tree.
 
 ## 2. Review
 
-Spawn one `general-purpose` subagent and wait for it. Don't review the same diff yourself
-meanwhile.
+The review must run in a fresh context, never in yours. Whether `/code-review` forks into its
+own agent or loads its instructions into your turn can change between versions of Claude Code,
+so find out instead of assuming:
+
+- Invoke the `code-review` skill directly with args `<level> --max-findings default <n>
+  (Not part of the target: the PR's stated intent is <title and a line or two from the body>.
+  <Focus note, if any.> Report findings only.)`, without `--comment` or `--fix`.
+- If it forks (the Skill tool result says so, for example with a `forked` status), its fork is
+  already a fresh context: wait for its report, including a background notification. Don't
+  wrap it in a subagent, which would only relay the same report.
+- If it loads inline, stop reading its instructions and spawn one `general-purpose` subagent
+  with the brief below instead, and wait for it.
+
+Don't review the same diff yourself meanwhile.
 
 > Review PR #<n> and report findings only. Do not edit files, commit, or post anything.
 > Invoke the `code-review` skill with args `<level> --max-findings default <n>`, without
-> `--comment` or `--fix`. The PR's stated intent: `<title and a line or two from the body>`.
+> `--comment` or `--fix`. If it forks into its own agent, wait for its report before you
+> reply. The PR's stated intent: `<title and a line or two from the body>`.
 > `<Focus note, if any.>` If the skill reports findings through a tool, also include them in
 > your final message. Return each finding as `path:start_line[-end_line]` (at the PR head),
 > category, what is wrong, and the concrete failure it causes.
 
 If the user already ran `/code-review` on this PR in the conversation, use those findings and
-skip the subagent.
+skip this step.
 
 ## 3. Verify each finding
 
