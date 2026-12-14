@@ -74,6 +74,12 @@ alias hb='HandBrakeCLI'
 alias j='just'
 
 alias tb='terminal-browser'
+# Open a PR in terminal-browser: the current branch's PR, or the one given by number
+tbpr() {
+  local url
+  url=$(gh pr view "$@" --json url --jq .url) || return
+  terminal-browser "$url"
+}
 
 alias osvg='svgo -i - -o - --pretty --multipass --enable=removeXMLNS'
 
