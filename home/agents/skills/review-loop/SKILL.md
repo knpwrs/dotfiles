@@ -1,7 +1,7 @@
 ---
 name: review-loop
 description: >
-  Review a change and fix what is worth fixing, in a loop: a fresh subagent reviews with
+  Review a change and fix what is worth fixing, in a loop: a fresh context reviews with
   /code-review (plus /security-review when the change is security-sensitive) and only reports,
   you judge each finding, fix, and run the checks, then review again until a round has nothing
   new worth fixing, at most five rounds. Use when asked to review and fix in a loop, "review
@@ -13,8 +13,8 @@ argument-hint: "[max rounds] [low|medium|high|xhigh|max] [paths, --commit <sha>,
 # Review and fix in a loop
 
 Review the change named in `$ARGUMENTS`, fix what is worth fixing, and review again, until a
-round has nothing new worth fixing or the round cap is hit. Each review is done by a fresh
-subagent that only reports; you judge and fix.
+round has nothing new worth fixing or the round cap is hit. Each review runs in a fresh context
+that only reports, never in yours; you judge and fix.
 
 `/code-review` always returns findings, even on clean code, and each review comments on the
 previous round's fixes. A loop that waits for an empty review never ends. So the loop ends on
@@ -36,9 +36,9 @@ hold the loop's own code to a higher bar.
 
 ## Permissions
 
-Allowed without asking: editing files in scope, running the project's checks, and spawning the
-review subagent. Ask first: changes outside the scope, and anything that changes the design or
-scope of the change.
+Allowed without asking: editing files in scope, running the project's checks, invoking the
+review skills, and spawning the review subagent. Ask first: changes outside the scope, and
+anything that changes the design or scope of the change.
 
 ## 1. Before the first round
 
@@ -58,16 +58,30 @@ scope of the change.
   handles personal data; or adds or upgrades dependencies. If so, round 1 also runs
   `/security-review`. Later rounds run it only if the previous round's fixes touched sensitive
   code. `/security-review` takes no target and reviews the branch's pending changes, so for a
-  commit or range scope, name the commits and files in the brief and keep only its findings in
-  them.
+  commit or range scope, name the commits and files in its args (or the brief) and keep only
+  its findings in them.
+- **Runners.** A review skill either forks into its own agent (the Skill tool result says so,
+  for example with a `forked` status) or loads its instructions into your turn. Which one can
+  change between versions of Claude Code, so find out instead of assuming: invoke each skill
+  directly the first time and record how it ran. A Forked skill is already a fresh context, so
+  keep invoking it directly; wrapping it in a subagent only adds an agent that relays its
+  report. An Inline skill must not review in your context: stop reading its instructions and
+  run it in the review subagent from then on.
 - **Ledger.** Keep a list of every finding judged so far: location, a one-line gist, the
   verdict (Fixed, Skipped with reason, Asked), and the round. It is how you recognize repeats.
 
 ## 2. Each round
 
-1. **Review.** Spawn one `general-purpose` subagent with the brief below; a new one each round,
-   so it reads the code fresh. Wait for its result, and do not review the same diff yourself
-   meanwhile.
+1. **Review.** Invoke each Forked (or not yet seen) skill directly with its args (for
+   `code-review`: `<level> --max-findings default <target args>`; never `--fix` or
+   `--comment`). When the target is not empty, append `(Background, not part of the target:
+   <background file>; read it first. Report findings only.)`; with an empty target that text
+   would be taken for the target, so leave it out. Put every Inline skill in one
+   `general-purpose` subagent with the brief below, a new one each round so it reads the code
+   fresh, and spawn none if no skill is Inline. If you were told to give the review subagent
+   instructions (such as a by-hand fallback when a skill fails), give them to it, spawning it
+   for them if needed. Wait for every result, including a fork's background notification, and
+   do not review the same diff yourself meanwhile.
 2. **Judge** each finding against the code, reading whatever it needs. First check it against
    the ledger: a finding that matches one already there (same location or same underlying
    issue, even reworded or moved a few lines) is a **Repeat**. Do not reopen it, unless it was
@@ -114,25 +128,25 @@ scope of the change.
 
 ## Subagent brief
 
-Fill in the level, the target args (from round 2, the base-to-working-tree diff), the
-background file, and whether to run the security review.
+For the round's Inline skills only. List each with its args (for `code-review`, the level and
+target args; from round 2, the base-to-working-tree diff), add any instructions you were told
+to give the subagent, and fill in the background file.
 
 > Review this change and report findings only: do not edit files, commit, or post anything.
 > The change is described in `<background file>`; read it first.
 >
-> 1. Invoke the `code-review` skill with args `<level> --max-findings default <target args>`.
->    Do not pass `--fix` or `--comment`.
-> 2. `<Only when security-sensitive:>` Then invoke the `security-review` skill.
+> Invoke each of these skills in turn, with the args given: `<skill: args>`, ... Do not pass
+> `--fix` or `--comment`. If a skill forks into its own agent, wait for its report before you
+> reply.
 >
 > If a skill reports findings through a tool, also include them in your final message. Return
-> each finding as: source (`code-review` or `security-review`), `path:start_line[-end_line]`,
-> category, what is wrong, and the concrete failure it causes. Say whether the review covered
-> untracked files.
+> each finding as: source (the skill's name), `path:start_line[-end_line]`, category, what is
+> wrong, and the concrete failure it causes. Say whether the review covered untracked files.
 
 ## 3. Report
 
 In a few lines: how many rounds ran and why the loop stopped (nothing new worth fixing, or the
 cap); each fix, with where it was and how it was verified; findings skipped (with reasons),
 repeats, and findings left open; questions collected as Ask; whether `/security-review` ran and
-why; and the results of the checks. When another skill invoked this one, return the report to
-it for its own report.
+why; how each review skill ran (Forked or Inline); and the results of the checks. When another
+skill invoked this one, return the report to it for its own report.
