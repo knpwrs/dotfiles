@@ -114,3 +114,81 @@ rex.action{
 
 rex.bind("cmd+o", "open_link_in_browser")
 rex.bind("shift+cmd+o", "open_link_in_browser", { focus = true })
+
+-- Pick text on the focused pane's screen, like tmux-fingers and tmux-thumbs: URLs, paths,
+-- git SHAs, UUIDs, IP addresses, emails, hex colors and numbers of 4 digits or more.
+-- shift+cmd+f copies the one you pick to the clipboard.
+local path_chars = "[%w%.%-_@$~%[%]+]"
+
+local function classify(token, diff_line)
+  local url = token:match("https?://%w[^%s]*")
+  if url then return url, "URL", "link" end
+  if token:match("^[%w%._%%+%-]+@[%w%.%-]+%.%a%a+$") then return token, "Email", "person" end
+  if token:match("^%x+%-%x+%-%x+%-%x+%-%x+$") and #token == 36 then return token, "UUID", "tag" end
+  local ip = token:match("^(%d+%.%d+%.%d+%.%d+)")
+  if ip then
+    for part in ip:gmatch("%d+") do if tonumber(part) > 255 then ip = nil break end end
+    if ip then return ip, "IP address", "server" end
+  end
+  if token:match("^#%x%x%x%x%x%x$") then return token, "Color", "tag" end
+  if #token >= 7 and #token <= 40 and token:match("^%x+$") and token:match("%d") and token:match("%a") then
+    return token, "Git SHA", "branch"
+  end
+  if token:match("^%d%d%d%d+$") then return token, "Number", "tag" end
+  local path = token:match(path_chars .. "*/" .. path_chars:sub(1, -2) .. "/]+")
+  if path and #path >= 3 then
+    if diff_line then path = path:gsub("^[ab]/", "") end
+    return path, "Path", path:match("/$") and "folder" or "document"
+  end
+end
+
+local function screen_matches(block_id)
+  local text, err = rex.block.call(terminal, "format", {
+    block_id = block_id,
+    area     = { from = { tag = "active", x = 0, y = 0 } },
+    unwrap   = true,
+  })
+  if text == nil then return nil, err end
+
+  local matches, seen = {}, {}
+  for line in text.content:gmatch("[^\n]+") do
+    local diff_line = line:match("^%-%-%- ") or line:match("^%+%+%+ ") or line:match("^diff %-%-git ")
+    for token in line:gmatch("[^%s\"'`<>()%[%]{}|,]+") do
+      token = token:gsub("[.,;:!?]+$", "")
+      local value, kind, icon = classify(token, diff_line)
+      if value and not seen[value] then
+        seen[value] = true
+        table.insert(matches, { value = value, kind = kind, icon = icon })
+      end
+    end
+  end
+  return matches
+end
+
+rex.action{
+  name     = "copy_from_screen",
+  title    = "Copy from Screen",
+  keywords = "fingers thumbs hints copy url path sha uuid ip",
+  run      = function(ctx)
+    local matches, err = screen_matches(ctx.block_id)
+    if matches == nil then error(err, 0) end
+    if #matches == 0 then error("Nothing to copy on screen", 0) end
+
+    local items = {}
+    for i = #matches, 1, -1 do -- bottom of the screen first
+      local m = matches[i]
+      table.insert(items, { id = m.value, detail = m.kind, icon = m.icon })
+    end
+    local value = rex.ui.pick{
+      title = "Copy from Screen",
+      items = items,
+    }
+    if value == nil then return end
+
+    local r, cerr = rex.exec({ "pbcopy" }, { stdin = value })
+    if r == nil then error(cerr, 0) end
+    if not r.ok then error(r.stderr, 0) end
+  end,
+}
+
+rex.bind("shift+cmd+f", "copy_from_screen")
