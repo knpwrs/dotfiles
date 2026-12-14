@@ -73,6 +73,8 @@ alias hb='HandBrakeCLI'
 
 alias j='just'
 
+alias tb='terminal-browser'
+
 alias osvg='svgo -i - -o - --pretty --multipass --enable=removeXMLNS'
 
 alias rsc='rsync -avz'
