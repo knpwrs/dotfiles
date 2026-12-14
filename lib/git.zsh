@@ -129,6 +129,7 @@ alias gstp='git stash pop'
 alias gsts='git stash show --text'
 alias gunwip='git log -n 1 | grep -q -c "WIP:" && git reset HEAD~1'
 alias gwip='git add -A; git rm $(git ls-files --deleted) 2> /dev/null; git commit --no-verify -t "$DOTLIB/gwip.template"'
+alias gg='cd "$(git worktree list --porcelain | sed -n "1s/^worktree //p")"'
 alias lg='lazygit'
 alias zap='gc -am ":zap:";gp'
 
