@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# navi widget for Rex
+# Runs in the floating pane that the navi action in ~/.config/rex/init.lua opens, and types
+# the selected command into the pane the action was run from, without running it.
+# Usage: navi-rex <block-id>
+
+target=$1
+output=$(navi --print)
+
+if [ -n "$output" ] && [ -n "$target" ]; then
+    rex focus "$target"
+    rex block call -b "$target" input "$(jq -n --arg text "$output" '{parts: [{text: $text}]}')" >/dev/null
+fi

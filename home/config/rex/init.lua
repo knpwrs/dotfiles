@@ -192,3 +192,30 @@ rex.action{
 }
 
 rex.bind("shift+cmd+f", "copy_from_screen")
+
+-- ctrl+space opens navi in a floating pane, in the focused pane's directory. The command
+-- you pick is typed into the focused pane without running it. See ~/.bin/navi-rex.
+rex.action{
+  name     = "navi",
+  title    = "Open navi",
+  keywords = "cheatsheet cheat command snippet",
+  run      = function(ctx)
+    local cwd
+    local p = rex.block.call(terminal, "pwd", { block_id = ctx.block_id })
+    if p and p.pwd then
+      cwd = p.pwd:gsub("^file://[^/]*", ""):gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
+    end
+
+    local _, err = rex.session.new_layer{
+      bounds = { x = 0.1, y = 0.15, w = 0.8, h = 0.7 },
+      focus  = true,
+      layout = rex.layout.block{
+        flavor  = terminal .. ".shell",
+        options = { command = { "navi-rex", ctx.block_id }, cwd = cwd },
+      },
+    }
+    if err ~= nil then error(err, 0) end
+  end,
+}
+
+rex.bind("ctrl+space", "navi")
