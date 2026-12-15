@@ -49,6 +49,12 @@ or inferred.
 If the ticket is ambiguous, contradicts itself or the code, or you cannot tell which repo it
 belongs to, ask now.
 
+Once you know the ticket, name the terminal tab after it: its key and a short version of its
+title, such as `ABC-1234: Add search to the dashboard` (`#123: ...` for a GitHub issue). Keep the
+whole name under about 50 characters. In Rex (`REX_BLOCK` is set), run `rex window rename "<name>"`.
+In cmux (`CMUX_WORKSPACE_ID` is set), run `cmux rename-workspace "<name>"`. Otherwise skip it. If
+the rename fails, carry on.
+
 ## 2. Check the branch
 
 Usually the user is already on a branch for this ticket. Start by reading where things stand:
