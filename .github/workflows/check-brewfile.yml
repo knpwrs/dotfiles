@@ -1,8 +1,16 @@
 name: Check Brewfile
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 13 * * 1" # Mondays at 13:00 UTC (8am EST / 9am EDT)
   push:
+    paths:
+      - vendor/packages/Brewfile
+      - .github/workflows/check-brewfile.yml
   pull_request:
+    paths:
+      - vendor/packages/Brewfile
+      - .github/workflows/check-brewfile.yml
 jobs:
   check-homebrew:
     runs-on: macOS-latest
