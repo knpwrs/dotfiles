@@ -15,6 +15,12 @@ function git_main_branch() {
       return
     fi
   done
+  # No local main branch: use the remote's default branch (origin/HEAD) if known
+  branch=$(command git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)
+  if [[ -n $branch ]]; then
+    echo ${branch#origin/}
+    return
+  fi
   echo master
 }
 
