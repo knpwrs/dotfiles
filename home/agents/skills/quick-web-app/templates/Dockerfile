@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY mise.toml package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # pnpm at the version mise.toml pins. Dependency install scripts run only as pnpm-workspace.yaml's
@@ -24,7 +24,7 @@ RUN mkdir /runtime && cp pnpm-workspace.yaml /runtime/ \
   && rm -rf "$sqlite/deps" "$sqlite/src" \
   && find "$sqlite/prebuilds" -type f ! -name 'linuxmusl-*' -delete
 
-FROM node:24-alpine
+FROM node:26-alpine
 WORKDIR /app
 # DATABASE_PATH: the SQLite file in the volume of Coolify's SQLite resource, mounted here.
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 DATABASE_PATH=/var/lib/sqlite/database.sqlite

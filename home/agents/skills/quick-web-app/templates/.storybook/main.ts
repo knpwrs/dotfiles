@@ -12,6 +12,9 @@ const config: StorybookConfig = {
       options: { viteConfigPath: '.storybook/vite.config.ts' },
     },
     disableTelemetry: true,
+    // The dev container listens on 0.0.0.0 (docker-compose.yml publishes it on 127.0.0.1 only);
+    // keep host validation on for the names the browser uses.
+    allowedHosts: ['localhost', '127.0.0.1'],
   },
 };
 

@@ -30,7 +30,7 @@ and `__APP_SLUG__` (lowercase, used for the DB name and user) everywhere.
 | Framework | TanStack Start (React), Nitro `node-server` preset, file routes |
 | Rendering | Public pages SSR (`ssr: true`). Signed-in area client-rendered (`ssr: false` on its layout route) |
 | UI | Tailwind v4 + **Base UI for every foundational component** (`@base-ui/react`, not the old `@base-ui-components/react`): buttons, inputs, number fields, checkboxes, radios, selects, dialogs, menus, popovers, tooltips, tabs, toasts, forms and fields. Each is wrapped and styled once in `src/components/ui.tsx` (start from `templates/src/components/ui.tsx`); screens only use the wrappers. No other component library, and no hand-styled raw `<button>`/`<input>`/`<select>`/`<dialog>` |
-| Design language | Storybook 10 (`@storybook/react-vite`, docs and a11y addons) with its own Vite config in `.storybook/`. One guide, `src/design/design-language.mdx`: foundations (color roles, type, shape, voice) and components (each `ui.tsx` wrapper and shared pattern shown live from `src/components/ui.stories.tsx`, with rules for when and how to use it). Built first, before any screen; `AGENTS.md` makes every later UI change use and extend it |
+| Design language | Storybook 11 (`@storybook/react-vite`, docs and a11y addons) with its own Vite config in `.storybook/`. One guide, `src/design/design-language.mdx`: foundations (color roles, type, shape, voice) and components (each `ui.tsx` wrapper and shared pattern shown live from `src/components/ui.stories.tsx`, with rules for when and how to use it). Built first, before any screen; `AGENTS.md` makes every later UI change use and extend it |
 | Database | SQLite, run the way Coolify does (https://coolify.io/docs/databases/sqlite): a `peakimages/sqlite` container owns a volume and creates the file (WAL), the app mounts the volume at `/var/lib/sqlite` and opens `DATABASE_PATH` with Drizzle + `better-sqlite3` (one connection per process, `scripts/sqlite.mjs`). Migrations in `drizzle/` via drizzle-kit, applied on container start by `scripts/migrate.mjs`. Only reach for Postgres if the user asks or the app needs several app instances |
 | Auth | Better Auth, self-hosted, through its Drizzle adapter on the same SQLite database. Email and password with **no sign-up endpoint**: every password (including the first) is set from an emailed link, which also verifies the email. Optional `ALLOWED_EMAILS` gate |
 | Email | Nodemailer over SMTP. Mailpit locally |
@@ -50,17 +50,19 @@ Better Auth (`https://better-auth.com/docs/llms.txt`).
 ## 1. Scaffold
 
 Check free ports first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`). Ken's machine often has dev servers
-on 3000 and other Mailpits on 1025/8025. Every published port can be overridden with an env var.
+on 3000 and other Mailpits on 1025/8025. Every published port can be overridden with an env var,
+and all of them are bound to 127.0.0.1 so nobody else on the network can open Mailpit and use a
+set-password link.
 SQLite publishes no port.
 
 Copy `templates/mise.toml` into the repo first, replace `__PNPM_VERSION__` with
 `mise latest pnpm`, then `mise trust && mise install`. Host commands in the repo then get those
 versions from mise's shell activation; elsewhere, prefix them with
-`mise exec node@24 pnpm@<version> --`.
+`mise exec node@26 pnpm@<version> --`.
 
 ```bash
 # In a scratch dir, then copy into the repo (the CLI wants an empty target):
-mise exec node@24 pnpm@<version> -- pnpm dlx @tanstack/cli@latest create <slug> --framework React --no-examples --no-git --no-intent \
+mise exec node@26 pnpm@<version> -- pnpm dlx @tanstack/cli@latest create <slug> --framework React --no-examples --no-git --no-intent \
   --no-toolchain --deployment nitro --package-manager pnpm --no-install -y
 ```
 
@@ -77,7 +79,7 @@ with "Failed to switch pnpm" on 12). Then set the scripts:
 "typecheck": "tsc --noEmit", "db:generate": "drizzle-kit generate", "db:migrate": "drizzle-kit migrate",
 "lint": "oxlint --deny-warnings", "lint:fix": "oxlint --fix", "fmt": "oxfmt", "fmt:check": "oxfmt --check",
 "doctor": "react-doctor . --no-score --verbose",
-"storybook": "storybook dev -p 6006 --host 0.0.0.0 --no-open --ci",
+"storybook": "storybook dev -p 6006 --host ${STORYBOOK_HOST:-127.0.0.1} --ci",
 "build-storybook": "storybook build -o storybook-static"
 ```
 
@@ -137,7 +139,8 @@ is assembled from the same parts.
    element. Never add a second component library.
 2. Adapt the foundations in `src/design/design-language.mdx` to the app (it has a
    `TODO(quick-web-app)`): the primary hue and the other color roles, type scale, shape and spacing,
-   and the voice of labels and errors.
+   and the voice of labels and errors. Match the docs theme colors in `.storybook/preview.tsx`
+   to them.
 3. Fill in the components half. Every wrapper in `ui.tsx` and every shared pattern (section
    cards, list rows, messages, anything screens will repeat) gets a story in
    `src/components/ui.stories.tsx` in every state screens will use (variants, sizes, disabled,
@@ -148,8 +151,9 @@ is assembled from the same parts.
    own frame instead of covering the guide.
 4. Check it: `docker compose exec app pnpm run build-storybook` passes, and with
    `docker compose exec app pnpm run storybook` (http://localhost:6006) open every story and the
-   docs page in Playwright, in light and dark (`page.emulateMedia({ colorScheme: 'dark' })`),
-   with no console errors, and look at the screenshots. The guide renders its examples after
+   docs page in Playwright, in light and dark (a new page per scheme,
+   `browser.newPage({ colorScheme: 'dark' })`, set before loading: switching a loaded page
+   reloads the preview), with no console errors, and look at the screenshots. The guide renders its examples after
    load: wait until the number of `.docs-story` elements matches its component sections. Fix contrast, truncation and focus
    problems here, not later in screens.
 
@@ -245,8 +249,8 @@ Do all of this before reporting. Quote the output.
 
 1. `pnpm run typecheck`, `pnpm run lint`, `pnpm run fmt:check`, `pnpm run doctor`, `pnpm run build` and
    `pnpm run build-storybook` pass, and every story still renders (stories catch wrappers that
-   screens changed). The `MODULE_LEVEL_DIRECTIVE "use client"`
-   warnings from Base UI are harmless; Nitro's server build ignores `onwarn`, so leave them.
+   screens changed). The "module level directive may not be preserved" warnings about Base UI's
+   `'use client'` are harmless; Nitro's server build ignores `onwarn`, so leave them.
 2. **Frozen install on Linux** (again after adding a dependency). The dev container's start and
    the image build both run `pnpm install --frozen-lockfile`; a lockfile out of step with
    `package.json`, or an install script missing from `allowBuilds`, fails them. Read the `app`
@@ -353,7 +357,7 @@ Don't commit unless asked.
 - **Nitro bundles the server** into `.output` (a few MB, no `node_modules`). The runtime image only
   installs `drizzle-orm` and `better-sqlite3`, pinned from the lockfile, for the migration script,
   and both copies of better-sqlite3 are pruned to the `linuxmusl` binaries. Keep it that way:
-  about 280 MB instead of over 600 MB.
+  about 300 MB instead of over 600 MB.
 - **better-sqlite3's install script = compile attempt.** It ships prebuilt binaries for every
   platform (including Alpine/musl), but its install script runs `prebuild-install || node-gyp
   rebuild`, which fails without Python and a compiler. Keep it `false` in `allowBuilds`; the
@@ -375,10 +379,20 @@ Don't commit unless asked.
 - **oxfmt mangles MDX** (it formats `.mdx` as Markdown: `{/* */}` comments break the build and
   `__APP_NAME__` turns into bold). The template `.oxfmtrc.json` ignores `**/*.mdx`; replace the
   placeholders before the first `pnpm run fmt`.
-- **Storybook docs pages stay light in dark mode.** Put design-language swatches on the app's own
-  page background (as the template does), or their labels vanish in dark mode.
+- **Storybook docs pages stay light in dark mode** unless given a theme, while the stories in them
+  follow the OS and turn dark, so labels and notices vanish on a white page. The template's
+  `.storybook/preview.tsx` sets `parameters.docs.theme` from `prefers-color-scheme`, using the
+  app's page background, text and border colors; keep those in step when the palette changes.
+  Check the guide in dark mode, not only the stories.
 - **Storybook MDX has no GitHub-flavored Markdown**: a `|` table renders as raw text. Use lists or
   JSX in `design-language.mdx`.
+- **Storybook's dev server can write project files** over its WebSocket and MCP server, so keep
+  it off the network. The `storybook` script listens on 127.0.0.1 unless `STORYBOOK_HOST` says
+  otherwise. The dev container must listen on 0.0.0.0 for Docker's port forwarding, so compose
+  sets `STORYBOOK_HOST=0.0.0.0` for `app` and publishes 6006 on `127.0.0.1` only, and
+  `.storybook/main.ts` sets `core.allowedHosts` (without it, Storybook warns about listening on
+  every interface). "Change detection unavailable: git is not available" is harmless (the
+  Alpine image has no git).
 - **Storybook's HMR websocket uses the container port** (6006). Overriding `STORYBOOK_PORT` loads
   the stories but drops hot reload; free 6006 instead.
 - **Tailwind classes only used in `.mdx` or stories** still get generated (Tailwind 4 scans the
