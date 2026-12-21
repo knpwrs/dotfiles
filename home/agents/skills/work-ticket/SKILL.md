@@ -126,6 +126,10 @@ below) and ask before applying it. Otherwise:
    Write the title and body following the `no-slop` skill.
 4. `gh pr create --draft --base <base> --title ... --body-file <file>`. In a stack, use
    `gh stack submit --auto` instead (it opens drafts).
+5. Show the new PR beside the conversation. In Rex (`REX_BLOCK` is set), run
+   `terminal-browser open <pr-url> --split right`. In cmux (`CMUX_WORKSPACE_ID` is set), run
+   `cmux new-pane --type browser --direction right --url <pr-url> --focus false`. Otherwise skip
+   it. In a stack, open only the PR for this layer. If the command fails, carry on.
 
 ## 6. Report
 
