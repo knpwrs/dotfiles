@@ -60,7 +60,14 @@ function ForgotPasswordPage() {
             </p>
           )}
           <FormField name="email" label="Email">
-            <TextInput type="email" required autoComplete="email" />
+            <TextInput
+              type="email"
+              required
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
           </FormField>
           {error && <Notice tone="error">{error}</Notice>}
           <Button type="submit" disabled={pending}>

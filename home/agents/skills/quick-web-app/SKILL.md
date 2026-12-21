@@ -39,6 +39,7 @@ and `__APP_SLUG__` (lowercase, used for the DB name and user) everywhere.
 | Deploy | Coolify: Dockerfile build pack, plus a Coolify SQLite database resource whose volume is mounted into the app. Single instance |
 | Tool versions | mise: `mise.toml` pins Node (major, matching the `node:<major>-alpine` images) and pnpm (exact, latest release). The Dockerfile and dev container read the pnpm version from it |
 | Package manager | pnpm. Settings in `pnpm-workspace.yaml` (pnpm 11+ ignores `.npmrc` for them), including `allowBuilds`, the list of dependency install scripts that may run. Never npm or npx in the app (`pnpm dlx`) |
+| Web platform | Chrome's Modern Web Guidance (https://developer.chrome.com/docs/modern-web-guidance): best-practice guides for HTML, forms, CSS, UI patterns, accessibility and performance, with Baseline data. `AGENTS.md` sets the Baseline target (default **Baseline Widely available**). Base UI still supplies every component; the guidance governs the markup, forms, layout and performance around them |
 | Lint and format | oxlint (recommended `correctness` rules; `typescript`, `unicorn`, `oxc`, `react` plugins) and oxfmt (2 spaces, single quotes, Tailwind class sorting, otherwise defaults), plus React Doctor (`pnpm run doctor`: React, TanStack route, accessibility and security rules; `--no-score`, so nothing is uploaded but the dependency list for Socket.dev's check). Configs in `templates/` |
 
 Ask only about decisions the request leaves open that change the build: who signs in (nobody,
@@ -46,6 +47,25 @@ anyone, or an allowlist), what is public versus signed-in, and the data model. D
 defaults above. Read the docs for the installed versions before writing code for a library whose
 API you are unsure of: Base UI (`https://base-ui.com/llms.txt`, then the component's `.md`) and
 Better Auth (`https://better-auth.com/docs/llms.txt`).
+
+Before writing a kind of UI or CSS you haven't checked this session (a form, a layout, a list,
+images, a loading state, motion, dark mode), look up the matching Modern Web Guidance guide and
+follow it. It's an npm CLI; run it with `pnpm dlx`, never `npx`:
+
+```bash
+pnpm dlx modern-web-guidance@latest search "sign-in form with email and password"   # JSON: id, description, category, featuresUsed
+pnpm dlx modern-web-guidance@latest retrieve <guide-id>                             # the guide as Markdown
+```
+
+The catalog is at https://developer.chrome.com/docs/modern-web-guidance/guides.md.txt. Only use a
+feature beyond the Baseline target in `AGENTS.md` behind `@supports` or feature detection, with
+the plain version as the fallback; load a polyfill only where the feature is missing, never
+unconditionally. Leave volatile and origin-trial features off. **Base UI wins for its own
+components**: the dialog, tooltip, menu and popover guides recommend native `<dialog>`, `popover`,
+invoker commands and anchor positioning, but here those come from Base UI's parts (which already
+handle focus, dismissal, scroll lock and ARIA). Use those guides only to check what the wrappers
+leave to you: labels and headings, which element gets `autofocus`, close-button wording, tap
+targets, and styling.
 
 ## 1. Scaffold
 
@@ -134,7 +154,10 @@ is assembled from the same parts.
    one not yet in `ui.tsx` (tabs, menu, popover, tooltip, toast, switch, slider, accordion, …),
    find the Base UI part (`https://base-ui.com/llms.txt`, then the component's `.md`) and add a
    wrapper to `ui.tsx` styled like the others: the same `focusRing`, `inputClass`, radius,
-   44px touch targets, `data-*` state styling and `dark:` variants. Only reach past Base UI for
+   44px touch targets, `data-*` state styling and `dark:` variants. Retrieve the component's Modern
+   Web Guidance guide too (`search "<component>"`: checkbox, tabs, accordion, menu, tooltip,
+   persistent toast notifications, skeleton, …) and apply what Base UI leaves to the wrapper (see
+   above). Only reach past Base UI for
    something it doesn't have (a file picker, say): then a Base UI `Button` drives a hidden native
    element. Never add a second component library.
 2. Adapt the foundations in `src/design/design-language.mdx` to the app (it has a
@@ -240,6 +263,48 @@ first (wrapper, story, guide section), then use it. The "Design language" sectio
   Refuse records the app's own rules make useless (e.g. a run dated in the past).
 - **Money**: integer cents in the database and `Intl.NumberFormat` currency for display. Compute
   totals in one shared helper used by both server and client.
+- **Modern web platform** (from the Modern Web Guidance HTML, forms and CSS layout guides; retrieve
+  the full guide when in doubt):
+  - *HTML*: `lang` on `<html>`, a `width=device-width, initial-scale=1` viewport that never
+    disables zoom, one `<h1>` per view and no skipped heading levels, landmarks (`header`, `nav`,
+    `main`, `footer`) in the layouts and `<search>` around search and filter controls. Buttons act,
+    links navigate (a Base UI `Button render={<Link />}` for a link styled as a button). No
+    clickable `div`s, no ARIA that repeats native semantics, no positive `tabindex`, no `title`
+    as a tooltip, and no CSS `order`/`*-reverse` that disagrees with DOM order. `width` and
+    `height` on every `<img>` and `<video>`; `loading="lazy"` below the fold but never on the
+    LCP image, which gets `fetchpriority="high"`; `alt=""` on decorative images. Use
+    `<details>`/`<summary>` for simple disclosures. Pass runtime values to CSS as custom
+    properties (`style={{ '--progress': pct }}`), not inline styling.
+  - *Forms*: real `<form>` elements and a `name` on every control (Base UI `Field.Root name`).
+    Submit buttons say what they do and become disabled only while a valid submit is in flight,
+    not to block validation; other buttons in a form are `type="button"`. Never submit on change
+    of a select, radio or checkbox. Choice controls by count: a checkbox or switch for one binary
+    choice, radios for 2–5, a select for 6+, a combobox for long or dynamic lists. Every personal
+    field gets an `autocomplete` token (`email`, `name`, `tel`, `street-address`, `postal-code`,
+    `current-password` on sign-in, `new-password` on set and reset password, `one-time-code`) and
+    the right `type`/`inputmode`/`enterkeyhint`; never `autocomplete="off"` on those, never block
+    paste, never `type="number"` for codes, ZIPs or phone numbers. Identifier fields (email,
+    username, codes) get `autocapitalize="none" autocorrect="off" spellcheck={false}`. Keep
+    format hints in visible description text, not only in placeholders. Native constraints
+    (`required`, `minLength`, `pattern`) drive Base UI's validity; validate on blur or submit, not
+    on every keystroke, and after a failed submit focus the first invalid field. Inputs use
+    `font-size: max(1rem, 1em)` (no iOS zoom). Ignore Enter while `event.nativeEvent.isComposing`.
+    Announce results of in-place saves with `role="status"` (the `Notice` wrapper). The server
+    validates everything again.
+  - *CSS with Tailwind v4*: logical utilities (`ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`,
+    `text-start`, `border-s`) over left/right; `gap-*` over margins between siblings; flex for one
+    axis, grid for two, `grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]` for responsive cards and
+    `subgrid` to line up rows of cards; container queries (`@container` on the wrapper, `@md:` on
+    children) for components that change with their space, media queries only for the page shell;
+    `min-h-dvh`/`h-dvh`, never `100vh` or `w-screen` for full size; `aspect-*` on media;
+    `min-w-0` on flex and grid children that hold long text; `truncate`/`line-clamp-*` instead of
+    `overflow-hidden` to hide overflow, and `overflow-clip` when only clipping; `[scrollbar-gutter:stable]`
+    on scroll containers that change height; `overscroll-contain` on nested scrollers;
+    `text-balance` on headings and `text-pretty` on paragraphs; `field-sizing-content` on
+    auto-growing textareas; `accent-*` for any native control left unstyled. Never fix a layout
+    bug with `overflow-hidden`; fix the cause.
+  - *Motion*: wrap non-essential animation in `motion-safe:` (or turn it off under
+    `motion-reduce:`), and keep focus rings (`focus-visible:`) on everything focusable.
 - **Accessibility and test hooks**: give icon-only buttons and per-row checkboxes an `aria-label`
   ("Delete Smith's order", "Smith paid"), and add `data-testid` to summary stats.
 
@@ -274,6 +339,11 @@ Do all of this before reporting. Quote the output.
    server already running on 3000. Report it to the user instead.
 
 ## 6. Review loop
+
+Before the loop, run `pnpm dlx modern-web-guidance@latest legacy-scan` in the repo (check its
+`--help` first) and fix what it reports that falls within the Baseline target and doesn't
+replace a Base UI part. Give the review subagent the "Modern web platform" rules from step 4 as
+part of the background, so it checks markup and CSS against them too.
 
 Once verification passes, invoke the `review-loop` skill over the whole app (workspace scope; the
 repo usually has no commits yet, so everything is untracked). Write the background file in the
@@ -398,6 +468,9 @@ Don't commit unless asked.
 - **Tailwind classes only used in `.mdx` or stories** still get generated (Tailwind 4 scans the
   project), so swatches in the design-language page can use plain class names.
 - **`useHydrated` comes from `@tanstack/react-router`.**
+- **Modern Web Guidance documents `npx`.** Run it as `pnpm dlx modern-web-guidance@latest …`
+  instead (the app never uses npm or npx). It reads the Baseline target from the line in
+  `AGENTS.md`; keep that line's wording (`This project's Baseline target is …`) so it still parses.
 - **TanStack ships version-matched docs** as agent skills inside the packages
   (`node_modules/@tanstack/*/skills/**/SKILL.md`; pnpm keeps transitive packages such as
   `start-client-core` and `router-core` under `node_modules/.pnpm/node_modules/@tanstack/`). Prefer them over web docs, which describe the

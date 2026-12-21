@@ -56,7 +56,14 @@ function SignInPage() {
         }}
       >
         <FormField name="email" label="Email">
-          <TextInput type="email" required autoComplete="email" />
+          <TextInput
+            type="email"
+            required
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          />
         </FormField>
         <FormField name="password" label="Password">
           <TextInput type="password" required minLength={8} autoComplete="current-password" />

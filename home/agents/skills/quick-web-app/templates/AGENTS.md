@@ -20,7 +20,12 @@ TODO(quick-web-app): fill in the versions from `pnpm-lock.yaml` (major.minor is 
 | Email           | Nodemailer over SMTP; Mailpit locally                                                                                   | https://nodemailer.com/, https://mailpit.axllent.org/docs/                                                                                                                                                                                                                                                                                                                                                                                           |
 | Deploy          | Docker image (`Dockerfile`) on Coolify, mounting the SQLite resource's volume at `/var/lib/sqlite`                      | https://coolify.io/docs/                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Design language | Storybook (`@storybook/react-vite`, docs and a11y addons; own Vite config in `.storybook/`)                             | https://storybook.js.org/docs, https://storybook.js.org/docs/writing-docs/mdx                                                                                                                                                                                                                                                                                                                                                                        |
+| Web platform    | Modern Web Guidance (Chrome): HTML, forms, CSS, UI-pattern, accessibility and performance guides with Baseline data. `pnpm dlx modern-web-guidance@latest search "<task>"`, then `retrieve <id>` | https://developer.chrome.com/docs/modern-web-guidance, https://developer.chrome.com/docs/modern-web-guidance/guides.md.txt |
 | Lint and format | oxlint (`.oxlintrc.json`), oxfmt (`.oxfmtrc.json`), React Doctor (`doctor.config.json`)                                                                   | https://oxc.rs/docs/guide/usage/linter/config.md, https://oxc.rs/docs/guide/usage/formatter/config.md, https://oxc.rs/llms.txt, https://react.doctor/docs                                                                                                                                                                                                                                                                                                                       |
+
+This project's Baseline target is Baseline Widely available. Features newer than that need
+`@supports` or feature detection with a working fallback, and polyfills load only where the
+feature is missing.
 
 `node_modules` on the host exists only after `pnpm install` there; inside the dev container it's at
 `/app/node_modules` (`docker compose exec app ls node_modules/...`).
@@ -110,6 +115,19 @@ TODO(quick-web-app): add a row for every route and feature module the app adds.
   in another component library. Base UI handles focus, keyboard, ARIA and labeling (a
   `FormField` label names the control inside it). Only for something Base UI lacks (a file
   picker, say) does a Base UI `Button` drive a hidden native element.
+- **Modern web platform.** Before writing a kind of UI or CSS for the first time (a form, a layout,
+  images, a loading state, motion), run `pnpm dlx modern-web-guidance@latest search "<what you're
+  building>"` and `retrieve` the best guide, and follow it within the Baseline target. Base UI
+  wins for its own components: where a guide says to use native `<dialog>`, `popover`, invoker
+  commands or anchor positioning, keep the Base UI part and take only what it leaves to the
+  wrapper (labels, headings, autofocus, tap targets, styling). In short: semantic landmarks and
+  one `<h1>` per view; buttons act and links navigate; `autocomplete` tokens, `inputmode` and a
+  `name` on every form field, no paste blocking, validation on blur or submit, focus the first
+  invalid field after a failed submit; `width`/`height` on images, `loading="lazy"` only below
+  the fold; logical Tailwind utilities (`ms-*`, `ps-*`, `text-start`), `gap-*`, container
+  queries (`@container`, `@md:`) for components, `dvh` instead of `vh`, `min-w-0` on flex
+  children with long text, no `overflow-hidden` to paper over layout bugs; `motion-safe:` for
+  non-essential animation.
 - **UI**: give icon-only buttons and per-row controls an `aria-label` that names the row.
 - **Printing**: use `print:` variants. `src/styles.css` forces black on white in print, even in
   dark mode.
