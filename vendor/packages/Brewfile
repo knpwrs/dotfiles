@@ -35,6 +35,7 @@ brew 'fdupes'                                  # Duplicate file finder
 brew 'ffmpeg'                                  # Play, record, convert, and stream audio and video
 brew 'figlet'                                  # Make large letters out of ordinary text
 brew 'findutils'                               # Install GNU `find`, `locate`, `updatedb`, and `xargs`, `g`-prefixed
+brew 'fish'                                    # User-friendly command-line shell for UNIX-like operating systems
 brew 'fx'                                      # Terminal JSON viewer & processor
 brew 'fzf'                                     # Fuzzy finder
 brew 'gcc'                                     # GNU Compiler Collection

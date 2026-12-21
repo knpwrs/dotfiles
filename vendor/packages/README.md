@@ -38,6 +38,11 @@ Installs neovim plugins and Treesitter parsers.
 Installs Homebrew (if necessary) and installs everything listed in `Brewfile`.
 Exits if not running on macOS.
 
+## `install-shell.sh`
+
+Adds the Homebrew `zsh` and `fish` to `/etc/shells` and makes `fish` the login
+shell. Called by `install-mac.sh`; skipped in CI.
+
 ## `install-bin.sh`
 
 Installs miscellaneous binaries not available in package managers.

@@ -7,12 +7,8 @@ if  [[ "$OSTYPE" = darwin* ]]; then
   brew upgrade
   brew bundle
   brew cleanup
-  # Use brew-installed zsh if we are not in CI and not using it already
-  fgrep -q $(brew --prefix)/bin/zsh /etc/shells 2> /dev/null
-  if [ $? -ne 0 ] && [ -z ${CI+x} ]; then
-    echo $(brew --prefix)/bin/zsh | sudo tee -a /etc/shells
-    chsh -s $(brew --prefix)/bin/zsh
-  fi
+  # Use brew-installed fish as the login shell
+  $DOTPACKAGES/install-shell.sh
   # Setup fzf
   yes | $(brew --prefix)/opt/fzf/install
   # Set default applications
