@@ -41,9 +41,15 @@ own branch to make pulling upstream changes easier.
 
 ### Private Environment Variables
 
-You can create a file at `home/env.local.zsh` which will be `source`d by
-`home/zshenv`. `*.local.zsh` is in this repository's `.gitignore` file so you
-don't have to worry about sensitive data being committed to the repository.
+You can create a file at `home/env.local.sh` which will be `source`d by both
+`home/zshenv` and fish (`home/config/fish/conf.d/env.fish`). `*.local.*` is in
+this repository's `.gitignore` file so you don't have to worry about sensitive
+data being committed to the repository.
+
+Since both shells read it, keep it to `export NAME=value` lines, which zsh and
+fish both understand. Avoid `${VAR}`, `VAR=value` without `export`, and other
+syntax only one shell supports. Shell-specific settings can go in
+`~/.env.local.zsh` or `~/.env.local.fish`, which load afterwards.
 
 Some scripts expect these variables to be set there:
 
