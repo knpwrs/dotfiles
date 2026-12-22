@@ -23,8 +23,9 @@
     ]
   },
   "enabledPlugins": {
-    "typescript-lsp@claude-plugins-official": true,
     "codex@openai-codex": true,
+    "rust-analyzer-lsp@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true,
     "worktrunk@worktrunk": true
   },
   "extraKnownMarketplaces": {
