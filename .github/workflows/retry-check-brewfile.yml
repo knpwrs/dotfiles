@@ -1,0 +1,36 @@
+name: Retry Check Brewfile
+# GitHub has no built-in retry when a hosted runner can't be acquired: the job
+# is cancelled with "The job was not acquired by Runner of type hosted". This
+# re-runs Check Brewfile when that happens, up to 3 attempts in total. Real
+# failures (a missing cask, an untrusted tap) are not retried.
+on:
+  workflow_run:
+    workflows: [Check Brewfile]
+    types: [completed]
+permissions:
+  actions: write
+  checks: read
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run if no runner was acquired
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          messages=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[].check_run_url' |
+            while read -r url; do gh api "$url/annotations" --jq '.[].message'; done)
+          if grep -q 'not acquired by Runner' <<<"$messages"; then
+            echo "No runner acquired on attempt $ATTEMPT; re-running."
+            sleep 60
+            gh run rerun "$RUN_ID"
+          else
+            echo "Failure was not a runner-acquisition problem; not retrying."
+          fi
