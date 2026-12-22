@@ -42,6 +42,7 @@
       }
     }
   },
+  "tui": "fullscreen",
   "skipAutoPermissionPrompt": true,
   "voiceEnabled": true
 }
