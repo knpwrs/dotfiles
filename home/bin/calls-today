@@ -3,7 +3,7 @@
 # list and copy it to the clipboard. When calls overlap, the longer call wins.
 set -euo pipefail
 
-# $WORK_EMAIL lives in ~/.env.local.zsh; see
+# $WORK_EMAIL lives in ~/.env.local.sh; see
 # https://github.com/knpwrs/dotfiles#private-environment-variables
 CALENDAR="${CALLS_TODAY_CALENDAR:-${WORK_EMAIL:?set WORK_EMAIL or CALLS_TODAY_CALENDAR to your work calendar name}}"
 
