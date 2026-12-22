@@ -43,8 +43,9 @@ own branch to make pulling upstream changes easier.
 
 You can create a file at `home/env.local.sh` which will be `source`d by both
 `home/zshenv` and fish (`home/config/fish/conf.d/env.fish`). `*.local.*` is in
-this repository's `.gitignore` file so you don't have to worry about sensitive
-data being committed to the repository.
+the global gitignore (`home/gitignore_global`), so once `./install.sh` has linked
+it you don't have to worry about sensitive data being committed to the
+repository.
 
 Since both shells read it, keep it to `export NAME=value` lines, which zsh and
 fish both understand. Avoid `${VAR}`, `VAR=value` without `export`, and other
