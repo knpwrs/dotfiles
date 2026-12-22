@@ -51,5 +51,6 @@
       "Bash(git push --force*) — force pushes need explicit confirmation"
     ]
   },
-  "voiceEnabled": true
+  "voiceEnabled": true,
+  "agentPushNotifEnabled": true
 }
