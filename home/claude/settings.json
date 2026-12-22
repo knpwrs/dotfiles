@@ -44,5 +44,12 @@
   },
   "tui": "fullscreen",
   "skipAutoPermissionPrompt": true,
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(aws s3 rm:*) — destructive S3 deletes need explicit confirmation",
+      "Bash(git push --force*) — force pushes need explicit confirmation"
+    ]
+  },
   "voiceEnabled": true
 }
