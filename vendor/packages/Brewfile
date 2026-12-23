@@ -81,6 +81,7 @@ brew 'mas'                                     # Mac App Store CLI
 brew 'mike-engel/jwt-cli/jwt-cli'              # JWT CLI Tool
 brew 'miller'                                  # Miller is like awk, sed, cut, join, and sort for name-indexed data such as CSV, TSV, and tabular JSON
 brew 'mkcert'                                  # Simple tool to make locally trusted development certificates
+brew 'mole'                                    # Deep clean and optimize your Mac
 brew 'moreutils'                               # Other useful utilities (vipe, vidir, etc) (https://joeyh.name/code/moreutils/)
 brew 'navi'                                    # An interactive cheatsheet tool for the command-line
 brew 'ncdu'                                    # NCurses Disk Usage
