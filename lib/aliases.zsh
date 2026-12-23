@@ -59,6 +59,12 @@ alias po='popd'
 
 alias rgi='rg -i'
 alias rl='readlink -f'
+# Resolve the real path of a command
+rlw() {
+  local cmd
+  cmd=$(whence -p "$1") || return
+  readlink -f "$cmd"
+}
 
 if  [[ "$OSTYPE" = darwin* ]]; then
   alias show='open -R'
