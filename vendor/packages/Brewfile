@@ -173,14 +173,8 @@ cask 'wezterm'                   # A GPU-accelerated cross-platform terminal emu
 # Cask Quick Look Plugins
 cask 'betterzip'           # Quicklook for zip files
 cask 'provisionql'         # Quicklook for ipa & provision
-cask 'qlcolorcode'         # Quicklook syntax highlighting
 cask 'qlmarkdown'          # Quicklook for markdown
-cask 'qlprettypatch'       # Quicklook for patch files
-cask 'qlstephen'           # Quicklook for extensionless text files (README, etc)
-cask 'quicklook-csv'       # Quicklook for csv files
-cask 'quicklook-json'      # Quicklook for json files
 cask 'suspicious-package'  # Quicklook for package files
-cask 'webpquicklook'       # Quicklook for webp files
 
 # Cask Fonts
 cask 'font-cal-sans'
