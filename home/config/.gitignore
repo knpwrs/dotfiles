@@ -28,3 +28,4 @@ fish/fish_variables
 !yabai/**
 !zellij
 !zellij/**
+*.local.*
