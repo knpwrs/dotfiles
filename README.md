@@ -62,6 +62,24 @@ Some scripts expect these variables to be set there:
 matches how Calendar.app names Google Workspace calendars. Set
 `CALLS_TODAY_CALENDAR` to override it.
 
+### Private Rex Patterns
+
+In Rex, `cmd+o` opens and `shift+cmd+f` copies things found on screen. To make
+them find more, create `home/config/rex/patterns.local.lua`, which is ignored by
+git, then run `rex config reload`:
+
+```lua
+return {
+  {
+    pattern = "%f[%w]%u%u+%-%d+%f[%W]", -- ABC-123
+    kind    = "Linear issue",
+    url     = "https://linear.app/your-workspace/issue/%0",
+  },
+}
+```
+
+`load_patterns` in `home/config/rex/init.lua` describes the fields.
+
 ### Recruiters Love Him!
 
 ![Top 10%!](./etc/recruiters.png)
